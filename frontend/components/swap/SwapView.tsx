@@ -12,7 +12,7 @@ import { Icon } from '@/components/ui/Icon';
 import { PStockMark } from '@/components/ui/PStockMark';
 import { Sparkline } from '@/components/ui/Sparkline';
 import { TokenSelectModal } from '@/components/ui/TokenSelectModal';
-import { useExecuteSwap, useSwapFeeBasisPoints } from '@/http/market/swapHooks';
+import { useExecuteSwap, usePoolSwapOutput, useSwapFeeBasisPoints } from '@/http/market/swapHooks';
 import { useMarketTokens, useWalletTokenBalances } from '@/http/market/tokenHooks';
 import { useMarketStocks, useProtocolStats } from '@/http/market/hooks';
 import {
@@ -29,6 +29,8 @@ import {
     stockTickerForSwap,
     swapToastDescription,
     tokenAddress,
+    tokenDecimals,
+    unitsFromDecimalInput,
     type MarketToken,
 } from '@/lib/swap';
 
@@ -93,10 +95,17 @@ const SwapView = ({ headline }: SwapViewProps) => {
     const protocolAddress = process.env.NEXT_PUBLIC_PULSAR_PROTOCOL_ADDRESS as Address | undefined;
     const inputAddress = tokenAddress(inputToken, idrxAddress);
 
-    const quote = useMemo(
-        () => buildSwapQuote(inputToken, outputToken ?? STABLES[0], amount, slippage, swapFees),
-        [amount, inputToken, outputToken, slippage, swapFees],
+    const swapTicker = stockTickerForSwap(inputToken, outputToken ?? STABLES[0]);
+    const poolOutput = usePoolSwapOutput(
+        swapTicker,
+        unitsFromDecimalInput(amount, tokenDecimals(inputToken)),
+        Boolean(inputToken.isStable),
     );
+    const quote = useMemo(
+        () => buildSwapQuote(inputToken, outputToken ?? STABLES[0], amount, slippage, swapFees, poolOutput.data),
+        [amount, inputToken, outputToken, slippage, swapFees, poolOutput.data],
+    );
+    const poolQuoteReady = poolOutput.data !== undefined;
 
     const inputBalance = walletBalances[inputToken.ticker] ?? 0;
     const outputBalance = walletBalances[outputToken?.ticker ?? ''] ?? 0;
@@ -130,7 +139,7 @@ const SwapView = ({ headline }: SwapViewProps) => {
         });
         try {
             const txHash = await executeSwap.mutateAsync({
-                ticker: stockTickerForSwap(inputToken, outputToken),
+                ticker: swapTicker,
                 wallet_address: address,
                 token_address: inputAddress,
                 amount_in: quote.amountIn,
@@ -170,6 +179,9 @@ const SwapView = ({ headline }: SwapViewProps) => {
         ctaDisabled = true;
     } else if (!protocolAddress || !inputAddress) {
         ctaText = 'Protocol unavailable';
+        ctaDisabled = true;
+    } else if (!poolQuoteReady) {
+        ctaText = poolOutput.isError ? 'Quote unavailable' : 'Fetching quote…';
         ctaDisabled = true;
     } else {
         ctaText = busy ? 'Executing…' : 'Execute Swap';

@@ -1,4 +1,4 @@
-import { parseUnits, type Address } from 'viem';
+import { formatUnits, parseUnits, type Address } from 'viem';
 import type { MarketStock } from '@/http/market/priceApi';
 import type { SwapFeeBasisPoints } from '@/http/market/swapHooks';
 import { fmtIDRX, fmtNum, PStock, Token } from '@/lib/data';
@@ -69,13 +69,21 @@ export function buildSwapQuote(
     rawAmount: string,
     slippage: number,
     fees: SwapFeeBasisPoints,
+    poolAmountOut?: bigint,
 ): SwapQuote {
     const inputAmount = parseFloat(rawAmount) || 0;
     const rate = output.price > 0 ? input.price / output.price : 0;
     const grossOutputAmount = inputAmount * rate;
     const totalFeeBasisPoints = fees.tradeFeeBasisPoints + fees.liquidityFeeBasisPoints;
-    const outputAmount = grossOutputAmount * (1 - totalFeeBasisPoints / BASIS_POINTS);
-    const minReceived = outputAmount * (1 - slippage / 100);
+    const outputDecimals = tokenDecimals(output);
+    const outputAmount = poolAmountOut !== undefined
+        ? Number(formatUnits(poolAmountOut, outputDecimals))
+        : grossOutputAmount * (1 - totalFeeBasisPoints / BASIS_POINTS);
+    const slippageBasisPoints = BigInt(Math.round(slippage * 100));
+    const amountOutMin = poolAmountOut !== undefined
+        ? poolAmountOut * (BigInt(BASIS_POINTS) - slippageBasisPoints) / BigInt(BASIS_POINTS)
+        : unitsFromNumber(outputAmount * (1 - slippage / 100), outputDecimals);
+    const minReceived = Number(formatUnits(amountOutMin, outputDecimals));
     const idrxLegAmount = input.isStable ? inputAmount : grossOutputAmount;
     const rateSummary = output.price > 0 && input.isStable && !output.isStable
         ? `1 ${output.ticker} = ${fmtIDRX(output.price)}`
@@ -88,7 +96,7 @@ export function buildSwapQuote(
         outputAmount,
         minReceived,
         amountIn: unitsFromDecimalInput(rawAmount, tokenDecimals(input)),
-        amountOutMin: unitsFromNumber(minReceived, tokenDecimals(output)),
+        amountOutMin,
         rateSummary,
         tradeFeeBasisPoints: fees.tradeFeeBasisPoints,
         liquidityFeeBasisPoints: fees.liquidityFeeBasisPoints,

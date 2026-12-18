@@ -11,8 +11,10 @@ import {
     stockTickerForSwap,
     swapToastDescription,
     tokenAddress,
+    tokenDecimals,
+    unitsFromDecimalInput,
 } from '@/lib/swap';
-import { useExecuteSwap, useSwapFeeBasisPoints } from '@/http/market/swapHooks';
+import { useExecuteSwap, usePoolSwapOutput, useSwapFeeBasisPoints } from '@/http/market/swapHooks';
 import { useMarketTokens, useWalletTokenBalances } from '@/http/market/tokenHooks';
 import { Icon } from './Icon';
 import { PStockMark } from './PStockMark';
@@ -58,10 +60,17 @@ const SwapModal = ({ defaultOut, onClose }: SwapModalProps) => {
     const idrxAddress = process.env.NEXT_PUBLIC_IDRX_ADDRESS as Address | undefined;
     const protocolAddress = process.env.NEXT_PUBLIC_PULSAR_PROTOCOL_ADDRESS as Address | undefined;
     const inputAddress = tokenAddress(inputToken, idrxAddress);
-    const quote = useMemo(
-        () => buildSwapQuote(inputToken, outputToken, amount, slippage, swapFees),
-        [amount, inputToken, outputToken, slippage, swapFees],
+    const swapTicker = stockTickerForSwap(inputToken, outputToken);
+    const poolOutput = usePoolSwapOutput(
+        swapTicker,
+        unitsFromDecimalInput(amount, tokenDecimals(inputToken)),
+        Boolean(inputToken.isStable),
     );
+    const quote = useMemo(
+        () => buildSwapQuote(inputToken, outputToken, amount, slippage, swapFees, poolOutput.data),
+        [amount, inputToken, outputToken, slippage, swapFees, poolOutput.data],
+    );
+    const poolQuoteReady = poolOutput.data !== undefined;
     const inputBalance = walletBalances[inputToken.ticker] ?? 0;
     const outputBalance = walletBalances[outputToken.ticker] ?? 0;
     const busy = executeSwap.isPending;
@@ -73,6 +82,8 @@ const SwapModal = ({ defaultOut, onClose }: SwapModalProps) => {
         hasRate: quote.rate > 0,
         insufficient,
         protocolReady: Boolean(protocolAddress && inputAddress),
+        poolQuoteReady,
+        poolQuoteFailed: poolOutput.isError,
         busy,
         inputTicker: inputToken.ticker,
     });
@@ -107,7 +118,7 @@ const SwapModal = ({ defaultOut, onClose }: SwapModalProps) => {
         });
         try {
             const txHash = await executeSwap.mutateAsync({
-                ticker: stockTickerForSwap(inputToken, outputToken),
+                ticker: swapTicker,
                 wallet_address: address,
                 token_address: inputAddress,
                 amount_in: quote.amountIn,
@@ -179,7 +190,7 @@ const SwapModal = ({ defaultOut, onClose }: SwapModalProps) => {
                             amount={quote.outputAmount ? quote.outputAmount.toFixed(outputToken.isStable ? 2 : 4) : ''}
                             readOnly
                             onSelect={() => setPickerFor('out')}
-                            hint={quote.inputAmount && quote.grossOutputAmount ? `${fmtNum(quote.grossOutputAmount, 4)} before fees` : undefined}
+                            hint={quote.inputAmount && quote.grossOutputAmount ? `${fmtNum(quote.grossOutputAmount, 4)} at spot price, before fees and price impact` : undefined}
                         />
 
                         <div style={{ padding: '0 20px' }}>
@@ -228,6 +239,8 @@ function buildCta(params: {
     hasRate: boolean;
     insufficient: boolean;
     protocolReady: boolean;
+    poolQuoteReady: boolean;
+    poolQuoteFailed: boolean;
     busy: boolean;
     inputTicker: string;
 }) {
@@ -236,6 +249,7 @@ function buildCta(params: {
     if (!params.hasRate) return { text: 'Pool unavailable', disabled: true };
     if (params.insufficient) return { text: `Insufficient ${params.inputTicker}`, disabled: true };
     if (!params.protocolReady) return { text: 'Protocol unavailable', disabled: true };
+    if (!params.poolQuoteReady) return { text: params.poolQuoteFailed ? 'Quote unavailable' : 'Fetching quote...', disabled: true };
     return { text: params.busy ? 'Executing...' : 'Execute Swap', disabled: params.busy };
 }
 
