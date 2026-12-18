@@ -1,0 +1,21 @@
+{
+  "fps": 30,
+  "duration": 1290,
+  "scenes": {
+    "hero": { "from": 0, "duration": 90 },
+    "board": { "from": 90, "duration": 180 },
+    "custodian": { "from": 270, "duration": 270 },
+    "reserve": { "from": 540, "duration": 120 },
+    "swap": { "from": 660, "duration": 210 },
+    "quasar": { "from": 870, "duration": 210 },
+    "redeem": { "from": 1080, "duration": 120 },
+    "end": { "from": 1200, "duration": 90 }
+  },
+  "local": {
+    "custodianPipelinePress": 70,
+    "custodianExecuteMint": 228,
+    "swapExecute": 112,
+    "swapSuccess": 146,
+    "endLogo": 2
+  }
+}

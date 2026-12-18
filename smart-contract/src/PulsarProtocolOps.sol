@@ -1,384 +1,279 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.25;
+pragma solidity ^0.8.26;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {PulsarStock} from "./PulsarStock.sol";
 import {PulsarProtocolStorage} from "./PulsarProtocolStorage.sol";
-import {IUniswapV2Router02} from "./interfaces/IUniswapV2Router02.sol";
-import {IUniswapV2Factory} from "./interfaces/IUniswapV2Factory.sol";
-import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
-import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
-import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
-import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
-import {
-    PulsarProtocol,
-    IPulsarSwapHookControl,
-    StockNotFound,
-    ProposalNotFound,
-    AlreadyApproved,
-    AlreadyRejectedMint,
-    ProposalAlreadyExecuted,
-    NotMintRejectInitiator,
-    ThresholdNotMet,
-    RedeemRequestNotFound,
-    RedeemRequestAlreadyProcessed,
-    RedeemAlreadyApproved,
-    RedeemAlreadyRejected,
-    RedeemThresholdNotMet,
-    NotRedeemInitiator,
-    InvalidAddress,
-    InvalidAmount,
-    BelowDistributionThreshold,
-    NoActiveCustodians,
-    V4NotConfigured,
-    V4PoolExists,
-    V4PoolNotFound
-} from "./PulsarProtocol.sol";
+import {IPulsarSwapHookControl} from "./PulsarProtocol.sol";
+import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
-/// @notice Delegatecall target for the 20 PulsarProtocol functions that moved
-///         out to keep the main contract's own bytecode under the EIP-170
-///         24,576-byte deploy limit (mint/redeem approve+reject+execute flows,
-///         V2->V4 migration, emergency withdraw, fee distribution, KYC, admin
-///         setters). Every function here is called via `_delegateToOps()` on
-///         the proxy, so it runs with the PROXY's own storage/balances/
-///         msg.sender — this contract is NEVER meant to hold state or be used
-///         standalone; a direct call to it (bypassing the proxy) only ever sees
-///         its own permanently-empty storage, so every real check here
-///         (onlyRole, proposal/request lookups, pool-exists checks) harmlessly
-///         fails closed.
-///
-///         Inherits PulsarProtocolStorage (NOT PulsarProtocol) — same storage
-///         layout guarantee, without pulling PulsarProtocol's own logic (and
-///         bytecode) back in. A few small internal helpers duplicated below
-///         (pool creation, tiny existence checks, active-custodian bookkeeping)
-///         exist ONLY in PulsarProtocol as `internal` functions, so they can't
-///         be called cross-contract — cheap to duplicate here since this
-///         contract's own size doesn't count against PulsarProtocol's limit.
 contract PulsarProtocolOps is PulsarProtocolStorage {
     using SafeERC20 for IERC20;
 
-    event MintApproved(uint256 indexed proposalId, address indexed approver, uint8 approvalCount);
-    event MintRejectionVoted(uint256 indexed proposalId, address indexed custodian, uint8 rejectCount);
-    event MintRejected(uint256 indexed proposalId, address indexed rejectInitiator);
-    event RedeemApproved(uint256 indexed requestId, address indexed custodian, uint8 approvalCount);
-    event RedeemRejectionVoted(uint256 indexed requestId, address indexed custodian, uint8 rejectCount);
-    event RedeemExecuted(uint256 indexed requestId, address indexed initiator);
-    event RedeemRejected(uint256 indexed requestId, address indexed initiator);
-    event TokensRedeemed(string indexed ticker, address indexed from, uint256 amount);
-    event TreasuryUpdated(address indexed treasury);
-    event RedeemFeeBpsUpdated(uint256 feeBps);
-    event SwapFeeBpsUpdated(uint256 feeBps);
-    event MinimumDistributionThresholdUpdated(uint256 threshold);
-    event FeesDistributed(uint256 treasuryAmount, uint256 custodianAmount, uint256 recipientCount);
-    event RouterUpdated(address indexed router);
-    event IDRXUpdated(address indexed idrx);
-    event KYCApproved(address indexed wallet);
-    event KYCRevoked(address indexed wallet);
-    event V4PoolCreated(string indexed ticker, uint160 sqrtPriceX96);
-    event V4LiquidityAdded(string indexed ticker, uint256 idrxAmount, uint256 stockAmount);
-    event V4EmergencyWithdrawn(string indexed ticker, uint256 idrxRecovered, uint256 stockRecovered);
-
-    // Never meant to be upgraded independently — this contract is a static
-    // delegatecall target, redeployed (new address, re-wired via
-    // setOpsContract) rather than upgraded in place.
-    function _authorizeUpgrade(address) internal pure override {
-        revert("PulsarProtocolOps: not upgradeable");
-    }
-
-    // ─── Mint approve/reject flow ───────────────────────────────────────────
-
-    function fundMintLiquidity(uint256 proposalId, uint256 amount) external onlyRole(CUSTODIAN_ROLE) {
-        MintProposal storage proposal = proposals[proposalId];
-        if (proposal.approvalCount == 0 && !proposal.executed) revert ProposalNotFound(proposalId);
-        if (proposal.executed) revert ProposalAlreadyExecuted(proposalId);
-        if (amount == 0) revert InvalidAmount();
-
-        IERC20(idrx).safeTransferFrom(msg.sender, address(this), amount);
-        mintLiquidityFunding[proposalId] += amount;
-    }
+    error NotUpgradeable();
 
     function approveMint(uint256 proposalId) external onlyRole(CUSTODIAN_ROLE) {
-        MintProposal storage proposal = proposals[proposalId];
+        MintProposal storage proposal = _requireLiveProposal(proposalId);
+        _requireNotVotedOnMint(proposalId);
 
-        if (proposal.approvalCount == 0 && !proposal.executed) revert ProposalNotFound(proposalId);
-        if (proposal.executed) revert ProposalAlreadyExecuted(proposalId);
-        if (hasApproved[proposalId][msg.sender]) revert AlreadyApproved(proposalId, msg.sender);
-
-        hasApproved[proposalId][msg.sender] = true;
+        hasApprovedMint[proposalId][msg.sender] = true;
         proposal.approvalCount++;
-        _markActiveCustodian(msg.sender);
+        _addToRoster(msg.sender);
 
         emit MintApproved(proposalId, msg.sender, proposal.approvalCount);
     }
 
     function rejectMint(uint256 proposalId) external onlyRole(CUSTODIAN_ROLE) {
-        MintProposal storage proposal = proposals[proposalId];
-
-        if (proposal.approvalCount == 0 && !proposal.executed) revert ProposalNotFound(proposalId);
-        if (proposal.executed) revert ProposalAlreadyExecuted(proposalId);
-        if (hasRejectedMint[proposalId][msg.sender]) revert AlreadyRejectedMint(proposalId, msg.sender);
+        MintProposal storage proposal = _requireLiveProposal(proposalId);
+        _requireNotVotedOnMint(proposalId);
 
         hasRejectedMint[proposalId][msg.sender] = true;
         proposal.rejectCount++;
-
-        if (proposal.rejectInitiator == address(0)) {
-            proposal.rejectInitiator = msg.sender;
-        }
+        _addToRoster(msg.sender);
 
         emit MintRejectionVoted(proposalId, msg.sender, proposal.rejectCount);
     }
 
     function executeRejectMint(uint256 proposalId) external onlyRole(CUSTODIAN_ROLE) {
-        MintProposal storage proposal = proposals[proposalId];
+        MintProposal storage proposal = _requireOpenProposal(proposalId);
+        uint8 rejects = _tallyAndReward(hasRejectedMint, proposalId);
+        if (rejects < THRESHOLD) revert ThresholdNotMet(proposalId, rejects, THRESHOLD);
 
-        if (proposal.approvalCount == 0 && !proposal.executed) revert ProposalNotFound(proposalId);
-        if (proposal.executed) revert ProposalAlreadyExecuted(proposalId);
-        if (proposal.rejectInitiator != msg.sender) revert NotMintRejectInitiator(proposalId, msg.sender);
-        if (proposal.rejectCount < THRESHOLD) {
-            revert ThresholdNotMet(proposalId, proposal.rejectCount, THRESHOLD);
-        }
-
-        proposal.executed = true;
+        proposal.rejected = true;
         hasPendingRequest[proposal.ticker] = false;
-
-        uint256 funded = mintLiquidityFunding[proposalId];
-        if (funded > 0) {
-            mintLiquidityFunding[proposalId] = 0;
-            IERC20(idrx).safeTransfer(proposal.requester, funded);
-        }
 
         emit MintRejected(proposalId, msg.sender);
     }
 
-    // ─── Redeem approve/reject/execute flow ─────────────────────────────────
+    function closeExpiredMint(uint256 proposalId) external onlyRole(CUSTODIAN_ROLE) {
+        MintProposal storage proposal = _requireOpenProposal(proposalId);
+        if (block.timestamp <= proposal.createdAt + MINT_PROPOSAL_LIFETIME) revert ProposalNotExpired(proposalId);
 
-    function approveRedeem(uint256 requestId) external onlyRole(CUSTODIAN_ROLE) {
-        RedeemRequest storage req = redeemRequests[requestId];
-        if (req.user == address(0)) revert RedeemRequestNotFound(requestId);
-        if (req.processed) revert RedeemRequestAlreadyProcessed(requestId);
-        if (hasApprovedRedeem[requestId][msg.sender]) revert RedeemAlreadyApproved(requestId, msg.sender);
+        proposal.rejected = true;
+        hasPendingRequest[proposal.ticker] = false;
 
-        hasApprovedRedeem[requestId][msg.sender] = true;
-        req.approvalCount++;
-
-        if (req.approveInitiator == address(0)) {
-            req.approveInitiator = msg.sender;
-        }
-
-        emit RedeemApproved(requestId, msg.sender, req.approvalCount);
+        emit MintExpired(proposalId, msg.sender);
     }
 
-    function executeRedeem(uint256 requestId) external onlyRole(CUSTODIAN_ROLE) {
-        RedeemRequest storage req = redeemRequests[requestId];
-        if (req.user == address(0)) revert RedeemRequestNotFound(requestId);
-        if (req.processed) revert RedeemRequestAlreadyProcessed(requestId);
-        if (req.approveInitiator != msg.sender) revert NotRedeemInitiator(requestId, msg.sender);
-        if (req.approvalCount < THRESHOLD) {
-            revert RedeemThresholdNotMet(requestId, req.approvalCount, THRESHOLD);
+    function requestRedeem(string calldata ticker, uint256 tokenAmount, uint256 maximumFeeIdrx) external {
+        if (!kycApproved[msg.sender]) revert KYCRequired(msg.sender);
+        address stockAddress = stocks[ticker];
+        if (stockAddress == address(0)) revert StockNotFound(ticker);
+
+        uint256 feeIdrx = 0;
+        if (redeemFeeBasisPoints > 0) {
+            feeIdrx = _quoteStockToIdrx(ticker, tokenAmount) * redeemFeeBasisPoints / BASIS_POINTS;
+        }
+        if (feeIdrx > maximumFeeIdrx) revert RedeemFeeTooHigh(feeIdrx, maximumFeeIdrx);
+
+        IERC20(stockAddress).safeTransferFrom(msg.sender, address(this), tokenAmount);
+        if (feeIdrx > 0) {
+            IERC20(idrx).safeTransferFrom(msg.sender, address(this), feeIdrx);
         }
 
-        req.processed = true;
-        req.approved = true;
+        uint256 requestId = redeemRequestCount++;
+        RedeemRequest storage request = redeemRequests[requestId];
+        request.ticker = ticker;
+        request.user = msg.sender;
+        request.tokenAmount = tokenAmount;
+        request.feeIdrx = feeIdrx;
+        request.createdAt = uint64(block.timestamp);
 
-        address stockAddress = stocks[req.ticker];
-        PulsarStock(stockAddress).burn(address(this), req.tokenAmount, bytes32(0));
+        emit RedeemRequested(requestId, msg.sender, ticker, tokenAmount, feeIdrx);
+    }
 
-        if (req.feeIdrx > 0) {
-            accumulatedFees += req.feeIdrx;
+    function closeExpiredRedeem(uint256 requestId) external {
+        RedeemRequest storage request = _requireOpenRedeemRequest(requestId);
+        if (block.timestamp <= request.createdAt + REDEEM_REQUEST_LIFETIME) revert RedeemRequestNotExpired(requestId);
+
+        request.processed = true;
+
+        IERC20(stocks[request.ticker]).safeTransfer(request.user, request.tokenAmount);
+        if (request.feeIdrx > 0) {
+            IERC20(idrx).safeTransfer(request.user, request.feeIdrx);
         }
 
-        emit RedeemExecuted(requestId, msg.sender);
-        emit TokensRedeemed(req.ticker, req.user, req.tokenAmount);
+        emit RedeemExpired(requestId, msg.sender);
+    }
+
+    function approveRedeem(uint256 requestId) external onlyRole(CUSTODIAN_ROLE) {
+        RedeemRequest storage request = _requireOpenRedeemRequest(requestId);
+        _requireNotVotedOnRedeem(requestId);
+
+        hasApprovedRedeem[requestId][msg.sender] = true;
+        request.approvalCount++;
+        _addToRoster(msg.sender);
+
+        emit RedeemApproved(requestId, msg.sender, request.approvalCount);
     }
 
     function rejectRedeem(uint256 requestId) external onlyRole(CUSTODIAN_ROLE) {
-        RedeemRequest storage req = redeemRequests[requestId];
-        if (req.user == address(0)) revert RedeemRequestNotFound(requestId);
-        if (req.processed) revert RedeemRequestAlreadyProcessed(requestId);
-        if (hasRejectedRedeem[requestId][msg.sender]) revert RedeemAlreadyRejected(requestId, msg.sender);
+        RedeemRequest storage request = _requireOpenRedeemRequest(requestId);
+        _requireNotVotedOnRedeem(requestId);
 
         hasRejectedRedeem[requestId][msg.sender] = true;
-        req.rejectCount++;
+        request.rejectCount++;
+        _addToRoster(msg.sender);
 
-        if (req.rejectInitiator == address(0)) req.rejectInitiator = msg.sender;
+        emit RedeemRejectionVoted(requestId, msg.sender, request.rejectCount);
+    }
 
-        emit RedeemRejectionVoted(requestId, msg.sender, req.rejectCount);
+    function executeRedeem(uint256 requestId) external onlyRole(CUSTODIAN_ROLE) {
+        RedeemRequest storage request = _requireOpenRedeemRequest(requestId);
+        uint8 approvals = _tallyAndReward(hasApprovedRedeem, requestId);
+        if (approvals < THRESHOLD) revert RedeemThresholdNotMet(requestId, approvals, THRESHOLD);
+
+        request.processed = true;
+        request.approved = true;
+        accumulatedTradeFees += request.feeIdrx;
+
+        PulsarStock(stocks[request.ticker]).burn(address(this), request.tokenAmount, bytes32(0));
+
+        emit RedeemExecuted(requestId, msg.sender);
+        emit TokensRedeemed(request.ticker, request.user, request.tokenAmount);
     }
 
     function executeReject(uint256 requestId) external onlyRole(CUSTODIAN_ROLE) {
-        RedeemRequest storage req = redeemRequests[requestId];
-        if (req.user == address(0)) revert RedeemRequestNotFound(requestId);
-        if (req.processed) revert RedeemRequestAlreadyProcessed(requestId);
-        if (req.rejectInitiator != msg.sender) revert NotRedeemInitiator(requestId, msg.sender);
-        if (req.rejectCount < THRESHOLD) {
-            revert RedeemThresholdNotMet(requestId, req.rejectCount, THRESHOLD);
-        }
+        RedeemRequest storage request = _requireOpenRedeemRequest(requestId);
+        uint8 rejects = _tallyAndReward(hasRejectedRedeem, requestId);
+        if (rejects < THRESHOLD) revert RedeemThresholdNotMet(requestId, rejects, THRESHOLD);
 
-        req.processed = true;
-        req.approved = false;
+        request.processed = true;
 
-        address stockAddress = stocks[req.ticker];
-        IERC20(stockAddress).safeTransfer(req.user, req.tokenAmount);
-
-        if (req.feeIdrx > 0) {
-            IERC20(idrx).safeTransfer(req.user, req.feeIdrx);
+        IERC20(stocks[request.ticker]).safeTransfer(request.user, request.tokenAmount);
+        if (request.feeIdrx > 0) {
+            IERC20(idrx).safeTransfer(request.user, request.feeIdrx);
         }
 
         emit RedeemRejected(requestId, msg.sender);
     }
 
-    // ─── V4 liquidity management (rare custodian ops) ───────────────────────
-
-    /// @dev Duplicated from PulsarProtocol._createV4Pool (internal there, so it
-    ///      can't be called cross-contract). poolManager.initialize() is a
-    ///      synchronous call with no callback routing back to the proxy, unlike
-    ///      poolManager.unlock() below, which IS reused for free.
-    function _createV4Pool(string memory ticker, uint160 sqrtPriceX96, int24 tickSpacing, uint24 lpFee) internal {
-        if (address(poolManager) == address(0) || swapHook == address(0)) revert V4NotConfigured();
-        address stockAddress = stocks[ticker];
-        if (stockAddress == address(0)) revert StockNotFound(ticker);
-        if (address(poolKeys[ticker].hooks) != address(0)) revert V4PoolExists(ticker);
-
-        (Currency c0, Currency c1) =
-            idrx < stockAddress ? (Currency.wrap(idrx), Currency.wrap(stockAddress)) : (Currency.wrap(stockAddress), Currency.wrap(idrx));
-        PoolKey memory key =
-            PoolKey({currency0: c0, currency1: c1, fee: lpFee, tickSpacing: tickSpacing, hooks: IHooks(swapHook)});
-        poolKeys[ticker] = key;
-        emit V4PoolCreated(ticker, sqrtPriceX96);
-        poolManager.initialize(key, sqrtPriceX96);
-        IPulsarSwapHookControl(swapHook).registerPool(key, ticker);
-    }
-
-    /// @dev poolManager.unlock() routes its callback to `address(this)` (this
-    ///      proxy) regardless of whether the caller executed directly or via
-    ///      this delegatecalled code — so PulsarProtocol's own unlockCallback /
-    ///      _v4AddLiquidity dispatch is reused for free here, no duplication.
-    function _provideV4Liquidity(string memory ticker, uint256 idrxAmount, uint256 stockAmount) internal {
-        if (address(poolKeys[ticker].hooks) == address(0)) revert V4PoolNotFound(ticker);
-        poolManager.unlock(
-            abi.encode(
-                PulsarProtocol.V4CallbackData({
-                    action: PulsarProtocol.V4Action.ADD_LIQUIDITY,
-                    ticker: ticker,
-                    amountA: idrxAmount,
-                    amountB: stockAmount,
-                    buyStock: false,
-                    user: address(this)
-                })
-            )
-        );
-        isV4Migrated[ticker] = true;
-        emit V4LiquidityAdded(ticker, idrxAmount, stockAmount);
-    }
-
-    function addV4Liquidity(string calldata ticker, uint256 idrxAmount, uint256 stockAmount)
-        external
-        onlyRole(CUSTODIAN_ROLE)
-        whenNotPaused
-    {
-        if (idrxAmount == 0 || stockAmount == 0) revert InvalidAmount();
-        IERC20(idrx).safeTransferFrom(msg.sender, address(this), idrxAmount);
-        IERC20(stocks[ticker]).safeTransferFrom(msg.sender, address(this), stockAmount);
-        _provideV4Liquidity(ticker, idrxAmount, stockAmount);
-    }
-
-    function migrateV2ToV4(
+    function addLiquidity(
         string calldata ticker,
-        uint160 sqrtPriceX96,
-        int24 tickSpacing,
-        uint24 lpFee,
-        uint256 minIdrxOut,
-        uint256 minStockOut
-    ) external onlyRole(CUSTODIAN_ROLE) {
+        uint256 idrxAmount,
+        uint256 stockAmount,
+        uint160 sqrtPriceLowerX96,
+        uint160 sqrtPriceUpperX96
+    ) external onlyRole(CUSTODIAN_ROLE) whenNotPaused {
+        if (address(poolKeys[ticker].hooks) == address(0)) revert PoolNotFound(ticker);
+        if (idrxAmount == 0 || stockAmount == 0) revert InvalidAmount();
+        if (
+            sqrtPriceLowerX96 < TickMath.MIN_SQRT_PRICE || sqrtPriceUpperX96 >= TickMath.MAX_SQRT_PRICE
+                || sqrtPriceLowerX96 > sqrtPriceUpperX96
+        ) {
+            revert InvalidSqrtPrice(sqrtPriceLowerX96 > sqrtPriceUpperX96 ? sqrtPriceLowerX96 : sqrtPriceUpperX96);
+        }
+
         address stockAddress = stocks[ticker];
-        if (stockAddress == address(0)) revert StockNotFound(ticker);
+        IERC20(idrx).safeTransferFrom(msg.sender, address(this), idrxAmount);
+        IERC20(stockAddress).safeTransferFrom(msg.sender, address(this), stockAmount);
 
-        // 1. Pull all protocol-owned V2 liquidity back into the protocol.
-        address pair = IUniswapV2Factory(router.factory()).getPair(stockAddress, idrx);
-        uint256 lp = pair == address(0) ? 0 : IERC20(pair).balanceOf(address(this));
-        if (lp > 0) {
-            IERC20(pair).approve(address(router), lp);
-            router.removeLiquidity(
-                stockAddress, idrx, lp, minStockOut, minIdrxOut, address(this), block.timestamp + 15 minutes
-            );
-        }
+        bytes memory result = poolManager.unlock(
+            abi.encode(
+                CallbackData({
+                    action: CallbackAction.AddLiquidity,
+                    ticker: ticker,
+                    idrxAmount: idrxAmount,
+                    stockAmount: stockAmount,
+                    sqrtPriceLowerX96: sqrtPriceLowerX96,
+                    sqrtPriceUpperX96: sqrtPriceUpperX96,
+                    buyStock: false,
+                    recipient: address(this)
+                })
+            )
+        );
+        (uint256 idrxUsed, uint256 stockUsed) = abi.decode(result, (uint256, uint256));
 
-        // 2. Ensure the V4 pool exists.
-        if (address(poolKeys[ticker].hooks) == address(0)) {
-            _createV4Pool(ticker, sqrtPriceX96, tickSpacing, lpFee);
-        }
+        _refund(idrx, msg.sender, idrxAmount - idrxUsed);
+        _refund(stockAddress, msg.sender, stockAmount - stockUsed);
 
-        // 3. Re-seed V4 with everything recovered.
-        uint256 idrxBal = IERC20(idrx).balanceOf(address(this));
-        uint256 stockBal = IERC20(stockAddress).balanceOf(address(this));
-        if (idrxBal == 0 || stockBal == 0) revert InvalidAmount();
-        _provideV4Liquidity(ticker, idrxBal, stockBal);
-
-        emit V2ToV4Migrated(ticker, idrxBal, stockBal);
+        emit LiquidityAdded(ticker, idrxUsed, stockUsed);
     }
 
-    /// @notice Escape hatch: pause the hook (halts all swaps on its pools) and
-    ///         pull the protocol's entire V4 liquidity for `ticker` back into the
-    ///         protocol. Requires this protocol to hold PAUSER_ROLE on the hook.
-    function emergencyWithdrawV4(string calldata ticker) external onlyRole(CUSTODIAN_ROLE) {
-        if (address(poolKeys[ticker].hooks) == address(0)) revert V4PoolNotFound(ticker);
-        IPulsarSwapHookControl(swapHook).pause();
+    function emergencyWithdraw(string calldata ticker) external onlyRole(CUSTODIAN_ROLE) {
+        if (address(poolKeys[ticker].hooks) == address(0)) revert PoolNotFound(ticker);
 
-        uint256 idrxBefore = IERC20(idrx).balanceOf(address(this));
-        uint256 stockBefore = IERC20(stocks[ticker]).balanceOf(address(this));
+        IPulsarSwapHookControl hook = IPulsarSwapHookControl(swapHook);
+        if (!hook.paused()) hook.pause();
+
+        bytes memory result = poolManager.unlock(
+            abi.encode(
+                CallbackData({
+                    action: CallbackAction.RemoveAllLiquidity,
+                    ticker: ticker,
+                    idrxAmount: 0,
+                    stockAmount: 0,
+                    sqrtPriceLowerX96: 0,
+                    sqrtPriceUpperX96: 0,
+                    buyStock: false,
+                    recipient: address(this)
+                })
+            )
+        );
+        (uint256 idrxRecovered, uint256 stockRecovered) = abi.decode(result, (uint256, uint256));
+
+        hook.lockPool(poolKeys[ticker]);
+
+        _refund(idrx, treasury, idrxRecovered);
+        _refund(stocks[ticker], treasury, stockRecovered);
+
+        emit EmergencyWithdrawn(ticker, idrxRecovered, stockRecovered);
+    }
+
+    function collectFees() external {
+        (uint256 tradeFees, uint256 liquidityFees) = IPulsarSwapHookControl(swapHook).withdrawFees();
+        uint256 total = tradeFees + liquidityFees;
+        if (total == 0) return;
 
         poolManager.unlock(
             abi.encode(
-                PulsarProtocol.V4CallbackData({
-                    action: PulsarProtocol.V4Action.REMOVE_ALL_LIQUIDITY,
-                    ticker: ticker,
-                    amountA: 0,
-                    amountB: 0,
+                CallbackData({
+                    action: CallbackAction.CollectFees,
+                    ticker: "",
+                    idrxAmount: total,
+                    stockAmount: 0,
+                    sqrtPriceLowerX96: 0,
+                    sqrtPriceUpperX96: 0,
                     buyStock: false,
-                    user: address(this)
+                    recipient: address(this)
                 })
             )
         );
 
-        isV4Migrated[ticker] = false;
-        emit V4EmergencyWithdrawn(
-            ticker,
-            IERC20(idrx).balanceOf(address(this)) - idrxBefore,
-            IERC20(stocks[ticker]).balanceOf(address(this)) - stockBefore
-        );
+        accumulatedTradeFees += tradeFees;
+        accumulatedLiquidityFees += liquidityFees;
+
+        emit FeesCollected(tradeFees, liquidityFees);
     }
 
-    // ─── Fee distribution ────────────────────────────────────────────────────
+    function distributeFees() external onlyRole(GUARDIAN_ROLE) {
+        uint256 tradeFees = accumulatedTradeFees;
+        uint256 liquidityFees = accumulatedLiquidityFees;
+        uint256 carriedFees = carriedLiquidityFees;
 
-    function distributeFees() external {
-        uint256 balance = accumulatedFees;
-        if (balance < minimumDistributionThreshold) {
-            revert BelowDistributionThreshold(balance, minimumDistributionThreshold);
+        if (tradeFees + liquidityFees + carriedFees < minimumDistributionThreshold) {
+            revert BelowDistributionThreshold(tradeFees + liquidityFees + carriedFees, minimumDistributionThreshold);
         }
 
-        uint256 count = _activeCustodians.length;
-        if (count == 0) revert NoActiveCustodians();
+        accumulatedTradeFees = 0;
+        accumulatedLiquidityFees = 0;
 
-        accumulatedFees = 0;
+        uint256 period = activityPeriod;
+        activityPeriod = period + 1;
 
-        uint256 treasuryShare = (balance * 30) / 100;
-        uint256 custodianPool = balance - treasuryShare;
-        uint256 perCustodian = custodianPool / count;
-        uint256 remainder = custodianPool - (perCustodian * count);
+        uint256 tradeTreasuryShare = tradeFees * TRADE_FEE_TREASURY_SHARE_BASIS_POINTS / BASIS_POINTS;
+        uint256 liquidityTreasuryShare = liquidityFees * LIQUIDITY_FEE_TREASURY_SHARE_BASIS_POINTS / BASIS_POINTS;
 
-        if (treasury != address(0)) {
-            IERC20(idrx).safeTransfer(treasury, treasuryShare + remainder);
-        }
+        uint256 tradeRemainder = _payTradeFeesEqually(tradeFees - tradeTreasuryShare);
+        uint256 liquidityRemainder =
+            _payLiquidityFeesByActivity(liquidityFees - liquidityTreasuryShare + carriedFees, period);
 
-        for (uint256 i = 0; i < count; i++) {
-            IERC20(idrx).safeTransfer(_activeCustodians[i], perCustodian);
-        }
+        carriedLiquidityFees = liquidityRemainder;
+        _refund(idrx, treasury, tradeTreasuryShare + liquidityTreasuryShare + tradeRemainder);
 
-        emit FeesDistributed(treasuryShare + remainder, perCustodian * count, count);
+        emit FeesDistributed(period, tradeFees, liquidityFees, liquidityRemainder);
     }
-
-    // ─── KYC management ──────────────────────────────────────────────────────
 
     function approveKYC(address wallet) external onlyRole(CUSTODIAN_ROLE) {
         kycApproved[wallet] = true;
@@ -390,23 +285,46 @@ contract PulsarProtocolOps is PulsarProtocolStorage {
         emit KYCRevoked(wallet);
     }
 
-    // ─── Admin config ────────────────────────────────────────────────────────
+    function revokeCustodian(address custodian) external onlyRole(GUARDIAN_ROLE) {
+        if (!hasRole(CUSTODIAN_ROLE, custodian)) revert NotCustodian(custodian);
+
+        _revokeRole(CUSTODIAN_ROLE, custodian);
+        emit CustodianRevoked(custodian, msg.sender);
+    }
 
     function setTreasury(address treasury_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (treasury_ == address(0)) revert InvalidAddress();
+
         treasury = treasury_;
         emit TreasuryUpdated(treasury_);
     }
 
-    function setRedeemFeeBps(uint256 feeBps) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        require(feeBps <= 1_000, "max 10%");
-        redeemFeeBps = feeBps;
-        emit RedeemFeeBpsUpdated(feeBps);
+    function setRedeemFeeBasisPoints(uint256 newFeeBasisPoints) external {
+        _requireFeeChangeAllowed(redeemFeeBasisPoints, newFeeBasisPoints);
+        if (newFeeBasisPoints > MAXIMUM_TOTAL_FEE_BASIS_POINTS) revert FeeAboveMaximum(newFeeBasisPoints);
+
+        redeemFeeBasisPoints = newFeeBasisPoints;
+        emit RedeemFeeBasisPointsUpdated(newFeeBasisPoints);
     }
 
-    function setSwapFeeBps(uint256 feeBps) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        require(feeBps <= 1_000, "max 10%");
-        swapFeeBps = feeBps;
-        emit SwapFeeBpsUpdated(feeBps);
+    function setTradeFeeBasisPoints(uint256 newFeeBasisPoints) external {
+        _requireFeeChangeAllowed(tradeFeeBasisPoints, newFeeBasisPoints);
+        if (newFeeBasisPoints + liquidityFeeBasisPoints > MAXIMUM_TOTAL_FEE_BASIS_POINTS) {
+            revert FeeAboveMaximum(newFeeBasisPoints + liquidityFeeBasisPoints);
+        }
+
+        tradeFeeBasisPoints = newFeeBasisPoints;
+        emit TradeFeeBasisPointsUpdated(newFeeBasisPoints);
+    }
+
+    function setLiquidityFeeBasisPoints(uint256 newFeeBasisPoints) external {
+        _requireFeeChangeAllowed(liquidityFeeBasisPoints, newFeeBasisPoints);
+        if (tradeFeeBasisPoints + newFeeBasisPoints > MAXIMUM_TOTAL_FEE_BASIS_POINTS) {
+            revert FeeAboveMaximum(tradeFeeBasisPoints + newFeeBasisPoints);
+        }
+
+        liquidityFeeBasisPoints = newFeeBasisPoints;
+        emit LiquidityFeeBasisPointsUpdated(newFeeBasisPoints);
     }
 
     function setMinimumDistributionThreshold(uint256 threshold) external onlyRole(DEFAULT_ADMIN_ROLE) {
@@ -414,22 +332,88 @@ contract PulsarProtocolOps is PulsarProtocolStorage {
         emit MinimumDistributionThresholdUpdated(threshold);
     }
 
-    function setRouter(address router_) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (router_ == address(0)) revert InvalidAddress();
-        router = IUniswapV2Router02(router_);
-        emit RouterUpdated(router_);
-    }
+    function _payTradeFeesEqually(uint256 amount) internal returns (uint256 remainder) {
+        uint256 rosterLength = _activeCustodians.length;
+        uint256 eligibleCount = 0;
 
-    function setIDRX(address idrx_) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (idrx_ == address(0)) revert InvalidAddress();
-        idrx = idrx_;
-        emit IDRXUpdated(idrx_);
-    }
-
-    function _markActiveCustodian(address custodian) internal {
-        if (!isActiveCustodian[custodian]) {
-            isActiveCustodian[custodian] = true;
-            _activeCustodians.push(custodian);
+        for (uint256 index = 0; index < rosterLength; index++) {
+            if (hasRole(CUSTODIAN_ROLE, _activeCustodians[index])) eligibleCount++;
         }
+        if (eligibleCount == 0) return amount;
+
+        uint256 share = amount / eligibleCount;
+        for (uint256 index = 0; index < rosterLength; index++) {
+            address custodian = _activeCustodians[index];
+            if (hasRole(CUSTODIAN_ROLE, custodian)) _refund(idrx, custodian, share);
+        }
+
+        remainder = amount - share * eligibleCount;
+    }
+
+    function _payLiquidityFeesByActivity(uint256 amount, uint256 period) internal returns (uint256 remainder) {
+        uint256 rosterLength = _activeCustodians.length;
+        uint256 eligiblePoints = 0;
+
+        for (uint256 index = 0; index < rosterLength; index++) {
+            address custodian = _activeCustodians[index];
+            if (hasRole(CUSTODIAN_ROLE, custodian)) eligiblePoints += activityPoints[period][custodian];
+        }
+        if (eligiblePoints == 0) return amount;
+
+        uint256 paid = 0;
+        for (uint256 index = 0; index < rosterLength; index++) {
+            address custodian = _activeCustodians[index];
+            if (!hasRole(CUSTODIAN_ROLE, custodian)) continue;
+
+            uint256 share = amount * activityPoints[period][custodian] / eligiblePoints;
+            paid += share;
+            _refund(idrx, custodian, share);
+        }
+
+        remainder = amount - paid;
+    }
+
+    function _requireFeeChangeAllowed(uint256 currentFeeBasisPoints, uint256 newFeeBasisPoints) internal view {
+        if (hasRole(DEFAULT_ADMIN_ROLE, msg.sender)) return;
+        if (hasRole(GUARDIAN_ROLE, msg.sender) && newFeeBasisPoints < currentFeeBasisPoints) return;
+
+        revert FeeChangeNotAllowed(msg.sender);
+    }
+
+    function _requireOpenProposal(uint256 proposalId) internal view returns (MintProposal storage proposal) {
+        proposal = proposals[proposalId];
+        if (proposal.requester == address(0)) revert ProposalNotFound(proposalId);
+        if (proposal.executed || proposal.rejected) revert ProposalClosed(proposalId);
+    }
+
+    function _requireLiveProposal(uint256 proposalId) internal view returns (MintProposal storage proposal) {
+        proposal = _requireOpenProposal(proposalId);
+        if (block.timestamp > proposal.createdAt + MINT_PROPOSAL_LIFETIME) revert ProposalExpired(proposalId);
+    }
+
+    function _requireOpenRedeemRequest(uint256 requestId) internal view returns (RedeemRequest storage request) {
+        request = redeemRequests[requestId];
+        if (request.user == address(0)) revert RedeemRequestNotFound(requestId);
+        if (request.processed) revert RedeemRequestAlreadyProcessed(requestId);
+    }
+
+    function _requireNotVotedOnMint(uint256 proposalId) internal view {
+        if (hasApprovedMint[proposalId][msg.sender] || hasRejectedMint[proposalId][msg.sender]) {
+            revert AlreadyVoted(proposalId, msg.sender);
+        }
+    }
+
+    function _requireNotVotedOnRedeem(uint256 requestId) internal view {
+        if (hasApprovedRedeem[requestId][msg.sender] || hasRejectedRedeem[requestId][msg.sender]) {
+            revert AlreadyVoted(requestId, msg.sender);
+        }
+    }
+
+    function _refund(address token, address recipient, uint256 amount) internal {
+        if (amount > 0) IERC20(token).safeTransfer(recipient, amount);
+    }
+
+    function _authorizeUpgrade(address) internal pure override {
+        revert NotUpgradeable();
     }
 }

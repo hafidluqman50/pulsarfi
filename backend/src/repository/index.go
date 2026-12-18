@@ -20,6 +20,7 @@ type Registry struct {
 	AgentTrade         *AgentTradeRepository
 	AgentCheckpoint    *AgentCheckpointRepository
 	SiweNonce          *SiweNonceRepository
+	TimelockOperation  *TimelockOperationRepository
 }
 
 func NewRegistry(db *gorm.DB) *Registry {
@@ -41,5 +42,6 @@ func NewRegistry(db *gorm.DB) *Registry {
 		AgentTrade:         &AgentTradeRepository{DB: db},
 		AgentCheckpoint:    &AgentCheckpointRepository{DB: db},
 		SiweNonce:          &SiweNonceRepository{DB: db},
+		TimelockOperation:  &TimelockOperationRepository{DB: db},
 	}
 }

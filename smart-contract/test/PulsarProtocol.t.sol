@@ -1,988 +1,1022 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-import {Test, console} from "forge-std/Test.sol";
-import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
-import {PulsarProtocol} from "../src/PulsarProtocol.sol";
-import {PulsarProtocolOps} from "../src/PulsarProtocolOps.sol";
-import {PulsarStock} from "../src/PulsarStock.sol";
-import {PulsarSwapHook} from "../src/v4/PulsarSwapHook.sol";
-import {IDRX} from "../src/mocks/IDRX.sol";
-
-import {PoolManager} from "@uniswap/v4-core/src/PoolManager.sol";
+import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol";
+import {PausableUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
-import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
+import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {PoolModifyLiquidityTest} from "@uniswap/v4-core/src/test/PoolModifyLiquidityTest.sol";
+import {PoolDonateTest} from "@uniswap/v4-core/src/test/PoolDonateTest.sol";
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
-import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
-import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
-import {HookMiner} from "@uniswap/v4-periphery/src/utils/HookMiner.sol";
+import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
+import {CustomRevert} from "@uniswap/v4-core/src/libraries/CustomRevert.sol";
+import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {PulsarSwapHook} from "../src/hooks/PulsarSwapHook.sol";
+import {PulsarProtocol} from "../src/PulsarProtocol.sol";
+import {PulsarProtocolStorage} from "../src/PulsarProtocolStorage.sol";
+import {PulsarStock} from "../src/PulsarStock.sol";
+import {PulsarFixture} from "./utils/PulsarFixture.sol";
 
-/// @notice V4-native unit tests. Runs entirely against a locally deployed
-///         Uniswap V4 PoolManager plus a HookMiner-mined PulsarSwapHook — no fork
-///         needed. The full V2->V4 migration + emergency path is covered separately
-///         by test/v4/PulsarProtocolV4Fork.t.sol against the real Arb Sepolia
-///         PoolManager.
-contract PulsarProtocolTest is Test {
-    PulsarProtocol protocol;
-    IDRX idrxToken;
-    PoolManager poolManager;
-    PulsarSwapHook hook;
+contract PulsarProtocolTest is PulsarFixture {
+    using PoolIdLibrary for PoolKey;
+    using StateLibrary for IPoolManager;
 
-    address admin  = makeAddr("admin");
-    address cust1  = makeAddr("cust1"); // requester throughout tests
-    address cust2  = makeAddr("cust2");
-    address cust3  = makeAddr("cust3");
-    address cust4  = makeAddr("cust4");
-    address cust5  = makeAddr("cust5");
-    address trader = makeAddr("trader");
-
-    // 1 000 pTokens (18 decimals)
-    uint256 constant TOKEN_AMOUNT = 1_000 * 1e18;
-    // 25 000.00 IDRX (2 decimals → 2_500_000 units)
-    uint256 constant IDRX_AMOUNT  = 2_500_000;
-    // Give cust1 enough IDRX for multiple operations
-    uint256 constant CUST1_IDRX_BALANCE = 100_000_000; // 1 000 000.00 IDRX
-
-    bytes32 constant ATTEST = keccak256("test-attest-1");
-    uint256 idrxId; // ERC-6909 claim id for IDRX in the PoolManager
-
-    // ─── Setup ────────────────────────────────────────────────────────────────
-
-    function setUp() public {
-        // IDRX mock
-        vm.prank(admin);
-        idrxToken = new IDRX(admin);
-        idrxId = uint256(uint160(address(idrxToken)));
-
-        // Local Uniswap V4 PoolManager
-        poolManager = new PoolManager(admin);
-
-        // PulsarProtocol behind a UUPS proxy. executeMint/swap are V4-native and
-        // never touch the V2 router post-cutover, so a placeholder router address is
-        // fine here (migrateV2ToV4 is exercised by the fork test).
-        address[] memory custodians = new address[](5);
-        custodians[0] = cust1;
-        custodians[1] = cust2;
-        custodians[2] = cust3;
-        custodians[3] = cust4;
-        custodians[4] = cust5;
-
-        PulsarProtocol impl = new PulsarProtocol();
-        ERC1967Proxy proxy = new ERC1967Proxy(
-            address(impl),
-            abi.encodeCall(
-                PulsarProtocol.initialize,
-                (admin, makeAddr("router"), address(idrxToken), custodians, admin)
-            )
-        );
-        protocol = PulsarProtocol(address(proxy));
-
-        // Mine + deploy the fee hook. feeConfig = protocol (reads swapFeeBps live);
-        // pauser = protocol (so emergencyWithdrawV4 can pause it on-chain).
-        uint160 flags = uint160(
-            Hooks.BEFORE_SWAP_FLAG | Hooks.AFTER_SWAP_FLAG | Hooks.BEFORE_SWAP_RETURNS_DELTA_FLAG
-                | Hooks.AFTER_SWAP_RETURNS_DELTA_FLAG
-        );
-        bytes memory args =
-            abi.encode(IPoolManager(address(poolManager)), address(protocol), address(idrxToken), admin, address(protocol));
-        (address hookAddr, bytes32 salt) =
-            HookMiner.find(address(this), flags, type(PulsarSwapHook).creationCode, args);
-        hook = new PulsarSwapHook{salt: salt}(
-            IPoolManager(address(poolManager)), address(protocol), address(idrxToken), admin, address(protocol)
-        );
-        assertEq(address(hook), hookAddr, "hook must deploy at the mined address");
-
-        vm.startPrank(admin);
-        protocol.configureV4(address(poolManager), address(hook));
-        // Route swept hook fees to the protocol so collectV4Fees can redeem them.
-        hook.setFeeRecipient(address(protocol));
-        // Wire the ops delegatecall target (see PulsarProtocolStorage's docs —
-        // several functions moved out to keep PulsarProtocol under EIP-170).
-        protocol.setOpsContract(address(new PulsarProtocolOps()));
-        vm.stopPrank();
-
-        // Fund cust1 and trader with IDRX
-        vm.startPrank(admin);
-        idrxToken.mint(cust1,  CUST1_IDRX_BALANCE);
-        idrxToken.mint(trader, 50_000_000); // 500 000.00 IDRX for swap tests
-        vm.stopPrank();
-
-        // KYC approve trader (approveKYC requires CUSTODIAN_ROLE)
-        vm.prank(cust1);
-        protocol.approveKYC(trader);
+    function test_initialize_setsRolesAndInitialFees() public view {
+        assertTrue(protocol.hasRole(protocol.DEFAULT_ADMIN_ROLE(), timelock));
+        assertTrue(protocol.hasRole(protocol.GUARDIAN_ROLE(), guardian));
+        assertTrue(protocol.hasRole(protocol.CUSTODIAN_ROLE(), custodians[4]));
+        assertFalse(protocol.hasRole(protocol.DEFAULT_ADMIN_ROLE(), address(this)));
+        assertEq(protocol.tradeFeeBasisPoints(), 20);
+        assertEq(protocol.liquidityFeeBasisPoints(), 30);
+        assertEq(protocol.redeemFeeBasisPoints(), 50);
+        assertEq(protocol.treasury(), treasury);
     }
 
-    // ─── Helpers ──────────────────────────────────────────────────────────────
+    function test_executeMint_createsPoolWithZeroLiquidityFeeAndGate() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
 
-    function _sqrt(uint256 x) internal pure returns (uint256 y) {
-        if (x == 0) return 0;
-        uint256 z = (x + 1) / 2;
-        y = x;
-        while (z < y) {
-            y = z;
-            z = (x / z + z) / 2;
+        PoolKey memory key = _poolKey();
+        assertEq(key.fee, 0, "pool LP fee is 0");
+        assertEq(address(key.hooks), address(hook));
+        (uint160 sqrtPriceX96,,,) = IPoolManager(address(poolManager)).getSlot0(key.toId());
+        assertGt(sqrtPriceX96, 0);
+        assertEq(protocol.quoteStockToIdrx(TICKER, 1e18), PRICE_IDR * 100 - 1, "spot price matches 184 IDR");
+    }
+
+    function test_executeMint_refundsUnusedIdrxAndStock() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(proposalId, 1);
+        _approveBy(proposalId, 2);
+        _executeMint(proposalId, custodians[0]);
+
+        PulsarStock stock = _stock();
+        uint256 poolIdrx = idrxToken.balanceOf(address(poolManager));
+        uint256 poolStock = stock.balanceOf(address(poolManager));
+
+        assertEq(poolIdrx + idrxToken.balanceOf(custodians[0]), _idrxFor(MINT_TOKEN_AMOUNT, PRICE_IDR));
+        assertEq(poolStock + stock.balanceOf(custodians[0]), MINT_TOKEN_AMOUNT);
+        assertEq(idrxToken.balanceOf(address(protocol)), 0, "proxy keeps no IDRX");
+        assertEq(stock.balanceOf(address(protocol)), 0, "proxy keeps no stock");
+    }
+
+    function test_executeMint_burnsNothing() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        assertEq(_stock().totalSupply(), MINT_TOKEN_AMOUNT);
+
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        assertEq(_stock().totalSupply(), 2 * MINT_TOKEN_AMOUNT);
+    }
+
+    function test_executeMint_byNonRequesterAfterThreshold() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(proposalId, 1);
+        _approveBy(proposalId, 2);
+
+        _executeMint(proposalId, custodians[3]);
+        (,,,,,,,,,,,, bool executed,,) = protocol.proposals(proposalId);
+        assertTrue(executed);
+    }
+
+    function test_executeMint_revertsBelowThreshold() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(proposalId, 1);
+
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.ThresholdNotMet.selector, proposalId, 2, 3));
+        protocol.executeMint(proposalId);
+    }
+
+    function test_executeMint_revertsWhenPriceMoved() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, 200);
+        _approveBy(proposalId, 1);
+        _approveBy(proposalId, 2);
+
+        (,,,, uint256 idrxAmount,,,,,,,,,,) = protocol.proposals(proposalId);
+        idrxToken.mint(custodians[0], idrxAmount);
+        vm.startPrank(custodians[0]);
+        idrxToken.approve(address(protocol), idrxAmount);
+        vm.expectPartialRevert(PulsarProtocolStorage.PoolPriceOutOfBounds.selector);
+        protocol.executeMint(proposalId);
+        vm.stopPrank();
+    }
+
+    function test_requestMint_revertsOnMetadataMismatch() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.StockMetadataMismatch.selector, TICKER));
+        protocol.requestMint(TICKER, "Other Name", IDX_TICKER, 1e18, 18400, bytes32(0), 2 ** 96, 2 ** 95, 2 ** 97);
+    }
+
+    function test_requestMint_revertsOnInvalidSqrtPrice() public {
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.InvalidSqrtPrice.selector, uint160(1)));
+        protocol.requestMint(TICKER, STOCK_NAME, IDX_TICKER, 1e18, 18400, bytes32(0), 1, 1, 2 ** 97);
+    }
+
+    function test_stockAddress_isCreate2FromTicker() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+
+        bytes memory initCode = abi.encodePacked(
+            type(PulsarStock).creationCode, abi.encode(STOCK_NAME, TICKER, IDX_TICKER, address(protocol))
+        );
+        address expected = vm.computeCreate2Address(keccak256(bytes(TICKER)), keccak256(initCode), address(protocol));
+        assertEq(protocol.stocks(TICKER), expected);
+    }
+
+    function test_rejectMint_revertsAfterApprove() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(proposalId, 1);
+
+        vm.prank(custodians[1]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.AlreadyVoted.selector, proposalId, custodians[1]));
+        protocol.rejectMint(proposalId);
+    }
+
+    function test_approveMint_revertsAfterReject() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        vm.prank(custodians[1]);
+        protocol.rejectMint(proposalId);
+
+        vm.prank(custodians[1]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.AlreadyVoted.selector, proposalId, custodians[1]));
+        protocol.approveMint(proposalId);
+    }
+
+    function test_executeRejectMint_byAnyCustodian() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        for (uint256 index = 1; index <= 3; index++) {
+            vm.prank(custodians[index]);
+            protocol.rejectMint(proposalId);
+        }
+
+        vm.prank(custodians[4]);
+        protocol.executeRejectMint(proposalId);
+
+        (,,,,,,,,,,,,, bool rejected,) = protocol.proposals(proposalId);
+        assertTrue(rejected);
+        assertFalse(protocol.hasPendingRequest(TICKER));
+
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.ProposalClosed.selector, proposalId));
+        protocol.executeMint(proposalId);
+    }
+
+    function test_requestRedeem_revertsWhenFeeAboveMaximum() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _giveTraderStock(10e18);
+        vm.prank(custodians[0]);
+        protocol.approveKYC(trader);
+
+        uint256 fee = protocol.quoteStockToIdrx(TICKER, 10e18) * 50 / 10_000;
+        PulsarStock stock = _stock();
+        vm.startPrank(trader);
+        stock.approve(address(protocol), 10e18);
+        idrxToken.approve(address(protocol), fee);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.RedeemFeeTooHigh.selector, fee, fee - 1));
+        protocol.requestRedeem(TICKER, 10e18, fee - 1);
+        vm.stopPrank();
+    }
+
+    function test_executeRedeem_byNonInitiatorAfterThreshold() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint256 requestId = _requestRedeem(10e18);
+        uint256 supplyBefore = _stock().totalSupply();
+
+        for (uint256 index = 0; index < 3; index++) {
+            vm.prank(custodians[index]);
+            protocol.approveRedeem(requestId);
+        }
+        vm.prank(custodians[4]);
+        protocol.executeRedeem(requestId);
+
+        assertEq(_stock().totalSupply(), supplyBefore - 10e18);
+        (,,, uint256 feeIdrx,,,,,) = protocol.redeemRequests(requestId);
+        assertEq(protocol.accumulatedTradeFees(), feeIdrx);
+    }
+
+    function test_rejectRedeem_revertsAfterApprove() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint256 requestId = _requestRedeem(10e18);
+
+        vm.startPrank(custodians[0]);
+        protocol.approveRedeem(requestId);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.AlreadyVoted.selector, requestId, custodians[0]));
+        protocol.rejectRedeem(requestId);
+        vm.stopPrank();
+    }
+
+    function test_executeReject_returnsStockAndFee() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint256 requestId = _requestRedeem(10e18);
+        uint256 stockBefore = _stock().balanceOf(trader);
+        uint256 idrxBefore = idrxToken.balanceOf(trader);
+
+        for (uint256 index = 0; index < 3; index++) {
+            vm.prank(custodians[index]);
+            protocol.rejectRedeem(requestId);
+        }
+        vm.prank(custodians[3]);
+        protocol.executeReject(requestId);
+
+        assertEq(_stock().balanceOf(trader), stockBefore + 10e18);
+        assertEq(idrxToken.balanceOf(trader), idrxBefore + _lastRedeemFee(requestId));
+    }
+
+    function test_swap_throughProtocolPaysFeesInIdrx() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        idrxToken.mint(trader, 1_000_000);
+
+        vm.startPrank(trader);
+        idrxToken.approve(address(protocol), 1_000_000);
+        protocol.swap(TICKER, 1_000_000, 1, true);
+        vm.stopPrank();
+
+        assertEq(hook.accruedTradeFees(), 2_000);
+        assertEq(hook.accruedLiquidityFees(), 3_000);
+        assertGt(_stock().balanceOf(trader), 0);
+    }
+
+    function test_addLiquidity_revertsForNonProtocolSender() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        PoolKey memory key = _poolKey();
+        PoolModifyLiquidityTest liquidityRouter = new PoolModifyLiquidityTest(IPoolManager(address(poolManager)));
+
+        vm.expectRevert();
+        liquidityRouter.modifyLiquidity(
+            key, ModifyLiquidityParams({tickLower: -600, tickUpper: 600, liquidityDelta: 1e18, salt: 0}), ""
+        );
+    }
+
+    function test_initialize_revertsForNonProtocolSender() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        PoolKey memory key = _poolKey();
+        key.tickSpacing = 10;
+
+        vm.expectRevert();
+        poolManager.initialize(key, 2 ** 96);
+    }
+
+    function test_addLiquidity_revertsOutsideBounds() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint160 farPrice = _canonicalSqrtPrice(_idrxFor(1e18, 300), 1e18);
+        _fundCustodian(custodians[0], 1_000_000, 1e18);
+
+        vm.prank(custodians[0]);
+        vm.expectPartialRevert(PulsarProtocolStorage.PoolPriceOutOfBounds.selector);
+        protocol.addLiquidity(TICKER, 1_000_000, 1e18, farPrice, farPrice + 1);
+    }
+
+    function test_addLiquidity_accruesNoFeeAfterSwaps() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        idrxToken.mint(trader, 10_000_000);
+        vm.startPrank(trader);
+        idrxToken.approve(address(protocol), 10_000_000);
+        protocol.swap(TICKER, 10_000_000, 1, true);
+        vm.stopPrank();
+
+        uint256 poolIdrxBefore = idrxToken.balanceOf(address(poolManager));
+        vm.prank(custodians[0]);
+        protocol.emergencyWithdraw(TICKER);
+        uint256 recovered = idrxToken.balanceOf(treasury);
+
+        assertLe(poolIdrxBefore - recovered, hook.accruedTradeFees() + hook.accruedLiquidityFees() + 1);
+    }
+
+    function test_emergencyWithdraw_succeedsWhenHookAlreadyPaused() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+
+        vm.prank(custodians[1]);
+        protocol.pauseHook();
+        vm.prank(custodians[2]);
+        protocol.emergencyWithdraw(TICKER);
+
+        assertGt(idrxToken.balanceOf(treasury), 0, "recovered IDRX goes to treasury");
+        assertGt(_stock().balanceOf(treasury), 0, "recovered stock goes to treasury");
+    }
+
+    function test_distributeFees_tradeFeesSplitEqually() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        vm.prank(guardian);
+        protocol.setLiquidityFeeBasisPoints(0);
+        _swapAndCollect(10_000_000);
+
+        uint256 tradeFees = protocol.accumulatedTradeFees();
+        uint256 custodianPart = tradeFees - tradeFees * 3_000 / 10_000;
+        uint256 share = custodianPart / 3;
+        uint256[5] memory before = _custodianBalances();
+
+        _distribute();
+
+        for (uint256 index = 0; index < 3; index++) {
+            assertEq(_idrx(custodians[index]) - before[index], share, "voters share equally");
+        }
+        assertEq(_idrx(custodians[3]), before[3], "never voted: not on the roster");
+        assertEq(_idrx(treasury), tradeFees - share * 3);
+    }
+
+    function test_distributeFees_liquidityFeesSplitByPoints() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint256 secondProposal = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(secondProposal, 1);
+        _approveBy(secondProposal, 3);
+        _executeMint(secondProposal, custodians[0]);
+
+        assertEq(protocol.activityPoints(0, custodians[0]), 2);
+        assertEq(protocol.activityPoints(0, custodians[1]), 2);
+        assertEq(protocol.activityPoints(0, custodians[2]), 1);
+        assertEq(protocol.activityPoints(0, custodians[3]), 1);
+        assertEq(protocol.totalActivityPoints(0), 6);
+
+        _swapAndCollect(10_000_000);
+        uint256 tradeFees = protocol.accumulatedTradeFees();
+        uint256 liquidityFees = protocol.accumulatedLiquidityFees();
+        uint256 tradeShare = (tradeFees - tradeFees * 3_000 / 10_000) / 4;
+        uint256 liquidityPart = liquidityFees - liquidityFees * 2_000 / 10_000;
+        uint256[5] memory before = _custodianBalances();
+
+        _distribute();
+
+        assertEq(_idrx(custodians[0]) - before[0], tradeShare + liquidityPart * 2 / 6);
+        assertEq(_idrx(custodians[1]) - before[1], tradeShare + liquidityPart * 2 / 6);
+        assertEq(_idrx(custodians[2]) - before[2], tradeShare + liquidityPart * 1 / 6);
+        assertEq(_idrx(custodians[3]) - before[3], tradeShare + liquidityPart * 1 / 6);
+        assertEq(protocol.activityPeriod(), 1);
+    }
+
+    function test_distributeFees_carriesLiquidityFeesWithoutPoints() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _swapAndCollect(10_000_000);
+        _distribute();
+
+        _swapAndCollect(10_000_000);
+        uint256 liquidityFees = protocol.accumulatedLiquidityFees();
+        uint256 custodianPart = liquidityFees - liquidityFees * 2_000 / 10_000;
+        uint256 treasuryBefore = _idrx(treasury);
+
+        _distribute();
+
+        assertEq(protocol.carriedLiquidityFees(), custodianPart, "no points this period: custodian part carried");
+        assertGe(_idrx(treasury) - treasuryBefore, liquidityFees * 2_000 / 10_000);
+    }
+
+    function test_distributeFees_revokedCustodianGetsNothing() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _swapAndCollect(10_000_000);
+
+        vm.prank(guardian);
+        protocol.revokeCustodian(custodians[2]);
+
+        uint256 before = _idrx(custodians[2]);
+        _distribute();
+        assertEq(_idrx(custodians[2]), before);
+    }
+
+    function test_distributeFees_tradeFeesGoToTreasuryWhenNoCustodianHoldsRole() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _swapAndCollect(10_000_000);
+
+        vm.startPrank(guardian);
+        for (uint256 index = 0; index < 5; index++) {
+            protocol.revokeCustodian(custodians[index]);
+        }
+        vm.stopPrank();
+
+        uint256 tradeFees = protocol.accumulatedTradeFees();
+        uint256 liquidityFees = protocol.accumulatedLiquidityFees();
+        _distribute();
+
+        assertEq(_idrx(treasury), tradeFees + liquidityFees * 2_000 / 10_000);
+        assertEq(protocol.carriedLiquidityFees(), liquidityFees - liquidityFees * 2_000 / 10_000);
+    }
+
+    function testFuzz_distributeFees_paysOutOrCarriesEveryUnit(uint256 swapAmount) public {
+        swapAmount = bound(swapAmount, 10_000, 1_000_000_000);
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _swapAndCollect(swapAmount);
+
+        uint256 total = protocol.accumulatedTradeFees() + protocol.accumulatedLiquidityFees();
+        uint256 protocolBefore = _idrx(address(protocol));
+        _distribute();
+
+        assertEq(protocolBefore - _idrx(address(protocol)) + protocol.carriedLiquidityFees(), total);
+        assertEq(_idrx(address(protocol)), protocol.carriedLiquidityFees());
+    }
+
+    function test_guardian_unpausesWithoutDelay() public {
+        vm.prank(custodians[0]);
+        protocol.pause();
+        vm.prank(guardian);
+        protocol.unpause();
+        assertFalse(protocol.paused());
+
+        vm.prank(custodians[0]);
+        protocol.pauseHook();
+        vm.prank(guardian);
+        protocol.unpauseHook();
+        assertFalse(hook.paused());
+    }
+
+    function test_guardian_revokesCustodianWithoutDelay() public {
+        vm.prank(guardian);
+        protocol.revokeCustodian(custodians[1]);
+        assertFalse(protocol.hasRole(protocol.CUSTODIAN_ROLE(), custodians[1]));
+
+        vm.prank(guardian);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.NotCustodian.selector, custodians[1]));
+        protocol.revokeCustodian(custodians[1]);
+    }
+
+    function test_guardian_cannotGrantRole() public {
+        bytes32 custodianRole = protocol.CUSTODIAN_ROLE();
+        bytes32 adminRole = protocol.DEFAULT_ADMIN_ROLE();
+        vm.prank(guardian);
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, guardian, adminRole)
+        );
+        protocol.grantRole(custodianRole, guardian);
+    }
+
+    function test_guardian_cannotUpgrade() public {
+        address newImplementation = address(new PulsarProtocol());
+        bytes32 adminRole = protocol.DEFAULT_ADMIN_ROLE();
+        vm.prank(guardian);
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, guardian, adminRole)
+        );
+        protocol.upgradeToAndCall(newImplementation, "");
+    }
+
+    function test_guardian_cannotRaiseFees() public {
+        vm.prank(guardian);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.FeeChangeNotAllowed.selector, guardian));
+        protocol.setTradeFeeBasisPoints(21);
+    }
+
+    function test_guardian_lowersFeesWithoutDelay() public {
+        vm.startPrank(guardian);
+        protocol.setTradeFeeBasisPoints(10);
+        protocol.setLiquidityFeeBasisPoints(25);
+        protocol.setRedeemFeeBasisPoints(40);
+        vm.stopPrank();
+
+        assertEq(protocol.tradeFeeBasisPoints(), 10);
+        assertEq(protocol.liquidityFeeBasisPoints(), 25);
+        assertEq(protocol.redeemFeeBasisPoints(), 40);
+    }
+
+    function test_admin_raisesFeesWithinCap() public {
+        vm.startPrank(timelock);
+        protocol.setLiquidityFeeBasisPoints(50);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.FeeAboveMaximum.selector, uint256(1_001)));
+        protocol.setTradeFeeBasisPoints(951);
+        vm.stopPrank();
+
+        assertEq(protocol.liquidityFeeBasisPoints(), 50);
+    }
+
+    function test_custodian_cannotChangeFees() public {
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.FeeChangeNotAllowed.selector, custodians[0]));
+        protocol.setTradeFeeBasisPoints(10);
+    }
+
+    function test_setTreasury_revertsOnZero() public {
+        vm.prank(timelock);
+        vm.expectRevert(PulsarProtocolStorage.InvalidAddress.selector);
+        protocol.setTreasury(address(0));
+    }
+
+    function test_unpause_revertsForCustodian() public {
+        vm.startPrank(custodians[0]);
+        protocol.pause();
+        vm.expectRevert();
+        protocol.unpause();
+        vm.stopPrank();
+        assertTrue(PausableUpgradeable(address(protocol)).paused());
+    }
+
+    function test_requestMint_givesNoActivityPoint() public {
+        _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+
+        assertEq(protocol.activityPoints(0, custodians[0]), 0);
+        assertEq(protocol.totalActivityPoints(0), 0);
+    }
+
+    function test_requestMint_addsRequesterToRoster() public {
+        _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+
+        assertTrue(protocol.isActiveCustodian(custodians[0]));
+    }
+
+    function test_distributeFees_revertsForNonGuardian() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _swapAndCollect(10_000_000);
+        bytes32 guardianRole = protocol.GUARDIAN_ROLE();
+
+        vm.prank(custodians[0]);
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, custodians[0], guardianRole)
+        );
+        protocol.distributeFees();
+    }
+
+    function test_distributeFees_byGuardian() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _swapAndCollect(10_000_000);
+
+        _distribute();
+
+        assertEq(protocol.activityPeriod(), 1);
+        assertEq(protocol.accumulatedTradeFees(), 0);
+        assertEq(protocol.accumulatedLiquidityFees(), 0);
+    }
+
+    function test_donate_reverts() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        PoolDonateTest donateRouter = new PoolDonateTest(IPoolManager(address(poolManager)));
+        PoolKey memory key = _poolKey();
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                CustomRevert.WrappedError.selector,
+                address(hook),
+                IHooks.beforeDonate.selector,
+                abi.encodeWithSelector(PulsarSwapHook.DonationsDisabled.selector),
+                abi.encodePacked(Hooks.HookCallFailed.selector)
+            )
+        );
+        donateRouter.donate(key, 1_000, 1_000, "");
+    }
+
+    function test_emergencyWithdraw_locksPool() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+
+        vm.prank(custodians[0]);
+        protocol.emergencyWithdraw(TICKER);
+
+        assertTrue(hook.poolLocked(_poolKey().toId()));
+    }
+
+    function test_swap_revertsOnLockedPoolAfterUnpause() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        vm.prank(custodians[0]);
+        protocol.emergencyWithdraw(TICKER);
+        vm.prank(guardian);
+        protocol.unpauseHook();
+
+        PoolId poolId = _poolKey().toId();
+        idrxToken.mint(trader, 1_000_000);
+        vm.startPrank(trader);
+        idrxToken.approve(address(protocol), 1_000_000);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                CustomRevert.WrappedError.selector,
+                address(hook),
+                IHooks.beforeSwap.selector,
+                abi.encodeWithSelector(PulsarSwapHook.PoolLocked.selector, poolId),
+                abi.encodePacked(Hooks.HookCallFailed.selector)
+            )
+        );
+        protocol.swap(TICKER, 1_000_000, 1, true);
+        vm.stopPrank();
+    }
+
+    function test_addLiquidity_unlocksPool() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        vm.prank(custodians[0]);
+        protocol.emergencyWithdraw(TICKER);
+        vm.prank(guardian);
+        protocol.unpauseHook();
+
+        PoolKey memory key = _poolKey();
+        (uint160 sqrtPriceX96,,,) = IPoolManager(address(poolManager)).getSlot0(key.toId());
+        uint256 stockAmount = 1_000e18;
+        uint256 idrxAmount = _idrxFor(stockAmount, PRICE_IDR) * 2;
+        idrxToken.mint(custodians[1], idrxAmount);
+        PulsarStock stock = _stock();
+        vm.prank(address(protocol));
+        stock.mint(custodians[1], stockAmount, bytes32(0));
+
+        vm.startPrank(custodians[1]);
+        idrxToken.approve(address(protocol), idrxAmount);
+        stock.approve(address(protocol), stockAmount);
+        protocol.addLiquidity(
+            TICKER,
+            idrxAmount,
+            stockAmount,
+            uint160(uint256(sqrtPriceX96) * 99 / 100),
+            uint160(uint256(sqrtPriceX96) * 101 / 100)
+        );
+        vm.stopPrank();
+
+        assertFalse(hook.poolLocked(key.toId()));
+
+        idrxToken.mint(trader, 1_000_000);
+        vm.startPrank(trader);
+        idrxToken.approve(address(protocol), 1_000_000);
+        protocol.swap(TICKER, 1_000_000, 1, true);
+        vm.stopPrank();
+        assertGt(stock.balanceOf(trader), 0, "pool trades again");
+    }
+
+    function test_lockPool_onlyFeeConfig() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        PoolKey memory key = _poolKey();
+
+        vm.prank(trader);
+        vm.expectRevert(abi.encodeWithSelector(PulsarSwapHook.NotFeeConfig.selector, trader));
+        hook.lockPool(key);
+    }
+
+    function test_executeMint_emitsLeftoverReturned() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        idrxToken.mint(trader, 1_000_000);
+        vm.startPrank(trader);
+        idrxToken.approve(address(protocol), 1_000_000);
+        protocol.swap(TICKER, 1_000_000, 1, true);
+        vm.stopPrank();
+
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(proposalId, 1);
+        _approveBy(proposalId, 2);
+        (,,,, uint256 idrxAmount,,,,,,,,,,) = protocol.proposals(proposalId);
+        idrxToken.mint(custodians[0], idrxAmount);
+        uint256 executorStockBefore = _stock().balanceOf(custodians[0]);
+
+        vm.startPrank(custodians[0]);
+        idrxToken.approve(address(protocol), idrxAmount);
+        vm.expectEmit(true, true, false, false, address(protocol));
+        emit PulsarProtocolStorage.MintLeftoverReturned(proposalId, custodians[0], 0, 0);
+        protocol.executeMint(proposalId);
+        vm.stopPrank();
+
+        assertGt(_stock().balanceOf(custodians[0]), executorStockBefore, "price moved up: leftover stock returned");
+    }
+
+    function test_approveMint_revertsAfterExpiry() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        vm.warp(block.timestamp + 7 days + 1);
+
+        vm.prank(custodians[1]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.ProposalExpired.selector, proposalId));
+        protocol.approveMint(proposalId);
+    }
+
+    function test_executeMint_revertsAfterExpiry() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(proposalId, 1);
+        _approveBy(proposalId, 2);
+        vm.warp(block.timestamp + 7 days + 1);
+
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.ProposalExpired.selector, proposalId));
+        protocol.executeMint(proposalId);
+    }
+
+    function test_closeExpiredMint_freesTicker() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        vm.warp(block.timestamp + 7 days + 1);
+
+        vm.expectEmit(true, true, false, false, address(protocol));
+        emit PulsarProtocolStorage.MintExpired(proposalId, custodians[4]);
+        vm.prank(custodians[4]);
+        protocol.closeExpiredMint(proposalId);
+
+        (,,,,,,,,,,,,, bool rejected,) = protocol.proposals(proposalId);
+        assertTrue(rejected);
+        assertFalse(protocol.hasPendingRequest(TICKER));
+        assertEq(_requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR), proposalId + 1, "ticker is free again");
+    }
+
+    function test_closeExpiredMint_revertsBeforeExpiry() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        vm.warp(block.timestamp + 7 days);
+
+        vm.prank(custodians[4]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.ProposalNotExpired.selector, proposalId));
+        protocol.closeExpiredMint(proposalId);
+    }
+
+    function test_requestRedeem_setsCreatedAt() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint256 requestId = _requestRedeem(10e18);
+
+        (,,,,,,,, uint64 createdAt) = protocol.redeemRequests(requestId);
+        assertEq(createdAt, block.timestamp);
+    }
+
+    function test_closeExpiredRedeem_refundsUser() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint256 requestId = _requestRedeem(10e18);
+        uint256 stockBefore = _stock().balanceOf(trader);
+        uint256 idrxBefore = idrxToken.balanceOf(trader);
+        uint256 fee = _lastRedeemFee(requestId);
+        vm.warp(block.timestamp + 7 days + 1);
+
+        vm.expectEmit(true, true, false, false, address(protocol));
+        emit PulsarProtocolStorage.RedeemExpired(requestId, trader);
+        vm.prank(trader);
+        protocol.closeExpiredRedeem(requestId);
+
+        assertEq(_stock().balanceOf(trader), stockBefore + 10e18);
+        assertEq(idrxToken.balanceOf(trader), idrxBefore + fee);
+        (,,,,,, bool processed,,) = protocol.redeemRequests(requestId);
+        assertTrue(processed);
+
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.RedeemRequestAlreadyProcessed.selector, requestId));
+        protocol.approveRedeem(requestId);
+    }
+
+    function test_closeExpiredRedeem_revertsBeforeExpiry() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint256 requestId = _requestRedeem(10e18);
+        vm.warp(block.timestamp + 7 days);
+
+        vm.prank(trader);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.RedeemRequestNotExpired.selector, requestId));
+        protocol.closeExpiredRedeem(requestId);
+    }
+
+    function test_closeExpiredRedeem_byAnyone() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint256 requestId = _requestRedeem(10e18);
+        uint256 stockBefore = _stock().balanceOf(trader);
+        vm.warp(block.timestamp + 7 days + 1);
+
+        vm.prank(makeAddr("stranger"));
+        protocol.closeExpiredRedeem(requestId);
+
+        assertEq(_stock().balanceOf(trader), stockBefore + 10e18, "refund goes to the user, not the caller");
+    }
+
+    function test_closeExpiredRedeem_afterSplitVoteAndRevoke() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint256 requestId = _requestRedeem(10e18);
+        uint256 stockBefore = _stock().balanceOf(trader);
+        vm.prank(custodians[0]);
+        protocol.approveRedeem(requestId);
+        vm.prank(custodians[1]);
+        protocol.approveRedeem(requestId);
+        vm.prank(custodians[2]);
+        protocol.rejectRedeem(requestId);
+        vm.prank(custodians[3]);
+        protocol.rejectRedeem(requestId);
+        vm.prank(guardian);
+        protocol.revokeCustodian(custodians[4]);
+
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.RedeemThresholdNotMet.selector, requestId, 2, 3));
+        protocol.executeRedeem(requestId);
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.RedeemThresholdNotMet.selector, requestId, 2, 3));
+        protocol.executeReject(requestId);
+
+        vm.warp(block.timestamp + 7 days + 1);
+        vm.prank(trader);
+        protocol.closeExpiredRedeem(requestId);
+        assertEq(_stock().balanceOf(trader), stockBefore + 10e18);
+    }
+
+    function test_executeMint_ignoresRevokedApproval() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(proposalId, 1);
+        _approveBy(proposalId, 2);
+        vm.prank(guardian);
+        protocol.revokeCustodian(custodians[2]);
+
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.ThresholdNotMet.selector, proposalId, 2, 3));
+        protocol.executeMint(proposalId);
+    }
+
+    function test_executeRedeem_ignoresRevokedApproval() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint256 requestId = _requestRedeem(10e18);
+        for (uint256 index = 0; index < 3; index++) {
+            vm.prank(custodians[index]);
+            protocol.approveRedeem(requestId);
+        }
+        vm.prank(guardian);
+        protocol.revokeCustodian(custodians[1]);
+
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.RedeemThresholdNotMet.selector, requestId, 2, 3));
+        protocol.executeRedeem(requestId);
+    }
+
+    function test_executeRejectMint_ignoresRevokedReject() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        for (uint256 index = 1; index <= 3; index++) {
+            vm.prank(custodians[index]);
+            protocol.rejectMint(proposalId);
+        }
+        vm.prank(guardian);
+        protocol.revokeCustodian(custodians[3]);
+
+        vm.prank(custodians[4]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.ThresholdNotMet.selector, proposalId, 2, 3));
+        protocol.executeRejectMint(proposalId);
+    }
+
+    function test_approveMint_givesNoPoint() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(proposalId, 1);
+
+        assertEq(protocol.activityPoints(0, custodians[1]), 0);
+        assertEq(protocol.totalActivityPoints(0), 0);
+        assertTrue(protocol.isActiveCustodian(custodians[1]));
+    }
+
+    function test_executeMint_pointsToWinningApprovers() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(proposalId, 1);
+        vm.prank(custodians[3]);
+        protocol.rejectMint(proposalId);
+        _approveBy(proposalId, 2);
+        _executeMint(proposalId, custodians[4]);
+
+        assertEq(protocol.activityPoints(0, custodians[0]), 1);
+        assertEq(protocol.activityPoints(0, custodians[1]), 1);
+        assertEq(protocol.activityPoints(0, custodians[2]), 1);
+        assertEq(protocol.activityPoints(0, custodians[3]), 0, "losing side gets nothing");
+        assertEq(protocol.activityPoints(0, custodians[4]), 0, "executing alone gets nothing");
+        assertEq(protocol.totalActivityPoints(0), 3);
+    }
+
+    function test_executeRejectMint_pointsToRejecters() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        for (uint256 index = 1; index <= 3; index++) {
+            vm.prank(custodians[index]);
+            protocol.rejectMint(proposalId);
+        }
+        vm.prank(custodians[4]);
+        protocol.executeRejectMint(proposalId);
+
+        assertEq(protocol.activityPoints(0, custodians[0]), 0, "requester on the losing side");
+        for (uint256 index = 1; index <= 3; index++) {
+            assertEq(protocol.activityPoints(0, custodians[index]), 1);
+        }
+        assertEq(protocol.totalActivityPoints(0), 3);
+    }
+
+    function test_executeRedeem_pointsToApprovers() public {
+        _mintTicker(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        uint256 requestId = _requestRedeem(10e18);
+        vm.prank(custodians[0]);
+        protocol.approveRedeem(requestId);
+        vm.prank(custodians[1]);
+        protocol.approveRedeem(requestId);
+        vm.prank(custodians[3]);
+        protocol.approveRedeem(requestId);
+        vm.prank(custodians[4]);
+        protocol.executeRedeem(requestId);
+
+        assertEq(protocol.activityPoints(0, custodians[0]), 2);
+        assertEq(protocol.activityPoints(0, custodians[2]), 1, "mint point only");
+        assertEq(protocol.activityPoints(0, custodians[3]), 1);
+        assertEq(protocol.totalActivityPoints(0), 6);
+    }
+
+    function test_closeExpiredMint_givesNoPoint() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(proposalId, 1);
+        vm.warp(block.timestamp + 7 days + 1);
+        vm.prank(custodians[4]);
+        protocol.closeExpiredMint(proposalId);
+
+        assertEq(protocol.totalActivityPoints(0), 0);
+    }
+
+    function test_executeMint_belowThresholdKeepsNoPoint() public {
+        uint256 proposalId = _requestMint(MINT_TOKEN_AMOUNT, PRICE_IDR);
+        _approveBy(proposalId, 1);
+
+        vm.prank(custodians[0]);
+        vm.expectRevert(abi.encodeWithSelector(PulsarProtocolStorage.ThresholdNotMet.selector, proposalId, 2, 3));
+        protocol.executeMint(proposalId);
+
+        assertEq(protocol.activityPoints(0, custodians[0]), 0);
+        assertEq(protocol.totalActivityPoints(0), 0);
+    }
+
+    function test_everyOpsStubExistsInOps() public view {
+        string memory source = vm.readFile("src/PulsarProtocol.sol");
+        string[] memory opsSignatures = vm.parseJsonKeys(
+            vm.readFile("out/PulsarProtocolOps.sol/PulsarProtocolOps.json"), ".methodIdentifiers"
+        );
+        string[] memory chunks = vm.split(source, "    function ");
+        uint256 stubCount = 0;
+
+        for (uint256 index = 1; index < chunks.length; index++) {
+            string memory chunk = chunks[index];
+            uint256 bodyEnd = vm.indexOf(chunk, "}");
+            uint256 delegateAt = vm.indexOf(chunk, "_delegateToOps();");
+            if (delegateAt == type(uint256).max || delegateAt > bodyEnd) continue;
+            if (vm.indexOf(chunk, "_delegateToOps() internal") != type(uint256).max) continue;
+
+            string memory signature = _signatureOf(chunk);
+            assertTrue(_contains(opsSignatures, signature), string.concat("missing in Ops: ", signature));
+            stubCount++;
+        }
+
+        assertEq(stubCount, 22, "stub count");
+    }
+
+    function _signatureOf(string memory chunk) internal pure returns (string memory signature) {
+        string[] memory nameAndRest = vm.split(chunk, "(");
+        string memory parameters = vm.split(nameAndRest[1], ")")[0];
+        parameters = vm.replace(parameters, "\n", " ");
+        signature = string.concat(nameAndRest[0], "(");
+
+        if (bytes(vm.trim(parameters)).length > 0) {
+            string[] memory items = vm.split(parameters, ",");
+            for (uint256 index = 0; index < items.length; index++) {
+                string memory parameterType = vm.split(vm.trim(items[index]), " ")[0];
+                signature = string.concat(signature, index == 0 ? "" : ",", parameterType);
+            }
+        }
+
+        signature = string.concat(signature, ")");
+    }
+
+    function _contains(string[] memory list, string memory item) internal pure returns (bool) {
+        for (uint256 index = 0; index < list.length; index++) {
+            if (keccak256(bytes(list[index])) == keccak256(bytes(item))) return true;
+        }
+        return false;
+    }
+
+    function _giveTraderStock(uint256 amount) internal {
+        uint256 idrxAmount = protocol.quoteStockToIdrx(TICKER, amount) * 2;
+        idrxToken.mint(trader, idrxAmount);
+        vm.startPrank(trader);
+        idrxToken.approve(address(protocol), idrxAmount);
+        protocol.swap(TICKER, idrxAmount, amount, true);
+        vm.stopPrank();
+    }
+
+    function _requestRedeem(uint256 tokenAmount) internal returns (uint256 requestId) {
+        _giveTraderStock(tokenAmount);
+        vm.prank(custodians[0]);
+        protocol.approveKYC(trader);
+
+        uint256 fee = protocol.quoteStockToIdrx(TICKER, tokenAmount) * 50 / 10_000;
+        idrxToken.mint(trader, fee);
+        PulsarStock stock = _stock();
+        vm.startPrank(trader);
+        stock.approve(address(protocol), tokenAmount);
+        idrxToken.approve(address(protocol), fee);
+        protocol.requestRedeem(TICKER, tokenAmount, fee);
+        vm.stopPrank();
+
+        requestId = protocol.redeemRequestCount() - 1;
+    }
+
+    function _lastRedeemFee(uint256 requestId) internal view returns (uint256 feeIdrx) {
+        (,,, feeIdrx,,,,,) = protocol.redeemRequests(requestId);
+    }
+
+    function _swapAndCollect(uint256 idrxAmount) internal {
+        idrxToken.mint(trader, idrxAmount);
+        vm.startPrank(trader);
+        idrxToken.approve(address(protocol), idrxAmount);
+        protocol.swap(TICKER, idrxAmount, 1, true);
+        vm.stopPrank();
+        protocol.collectFees();
+    }
+
+    function _fundCustodian(address custodian, uint256 idrxAmount, uint256 stockAmount) internal {
+        idrxToken.mint(custodian, idrxAmount);
+        _giveTraderStock(stockAmount);
+        PulsarStock stock = _stock();
+        vm.prank(trader);
+        stock.transfer(custodian, stockAmount);
+
+        vm.startPrank(custodian);
+        idrxToken.approve(address(protocol), idrxAmount);
+        stock.approve(address(protocol), stockAmount);
+        vm.stopPrank();
+    }
+
+    function _distribute() internal {
+        vm.prank(guardian);
+        protocol.distributeFees();
+    }
+
+    function _custodianBalances() internal view returns (uint256[5] memory balances) {
+        for (uint256 index = 0; index < 5; index++) {
+            balances[index] = _idrx(custodians[index]);
         }
     }
 
-    /// Canonical initial price passed to executeMint: sqrt(IDRX_raw / stock_raw) * 2^96.
-    /// Orientation-independent — the contract flips it to the pool's currency order.
-    function _canonicalSqrtPriceX96(uint256 idrxAmt, uint256 stockAmt) internal pure returns (uint160) {
-        uint256 ratioX192 = FullMath.mulDiv(idrxAmt, uint256(1) << 192, stockAmt);
-        return uint160(_sqrt(ratioX192));
-    }
-
-    function _defaultSqrtPrice() internal pure returns (uint160) {
-        return _canonicalSqrtPriceX96(IDRX_AMOUNT, TOKEN_AMOUNT);
-    }
-
-    /// Submit a requestMint from cust1 and return proposalId.
-    function _requestMint() internal returns (uint256 proposalId) {
-        vm.prank(cust1);
-        proposalId = protocol.requestMint("BUMIP", "Pulsar Bumi Resources", "BUMI", TOKEN_AMOUNT, IDRX_AMOUNT, ATTEST);
-    }
-
-    /// Reach threshold (cust2 + cust3 approve) so cust1 can executeMint.
-    function _reachThreshold(uint256 proposalId) internal {
-        vm.prank(cust2);
-        protocol.approveMint(proposalId);
-        vm.prank(cust3);
-        protocol.approveMint(proposalId);
-    }
-
-    /// Full first mint: request → approve × 2 → executeMint (creates the V4 pool).
-    function _mintAndPool() internal returns (address stockAddress) {
-        uint256 proposalId = _requestMint();
-        _reachThreshold(proposalId);
-        vm.startPrank(cust1);
-        idrxToken.approve(address(protocol), IDRX_AMOUNT);
-        protocol.executeMint(proposalId, _defaultSqrtPrice());
-        vm.stopPrank();
-        stockAddress = protocol.stocks("BUMIP");
-    }
-
-    /// Retail-style buy through the V4 pool; returns stock received.
-    function _buyStock(address who, uint256 amountIn) internal returns (uint256 received) {
-        address stockAddress = protocol.stocks("BUMIP");
-        uint256 before = PulsarStock(stockAddress).balanceOf(who);
-        vm.startPrank(who);
-        idrxToken.approve(address(protocol), amountIn);
-        protocol.swapV4("BUMIP", amountIn, 0, true);
-        vm.stopPrank();
-        received = PulsarStock(stockAddress).balanceOf(who) - before;
-    }
-
-    // ─── requestMint ──────────────────────────────────────────────────────────
-
-    function test_requestMint_doesNotPullIDRX() public {
-        uint256 balanceBefore = idrxToken.balanceOf(cust1);
-        _requestMint();
-        assertEq(idrxToken.balanceOf(cust1), balanceBefore, "requestMint must not pull IDRX from requester");
-    }
-
-    function test_requestMint_setsProposalFields() public {
-        uint256 proposalId = _requestMint();
-
-        (
-            string memory ticker,
-            ,
-            ,
-            uint256 tokenAmount,
-            uint256 idrxAmount,
-            ,
-            ,
-            address requester,
-            uint8 approvalCount,
-            bool executed,
-            ,
-        ) = protocol.proposals(proposalId);
-
-        assertEq(ticker,        "BUMIP");
-        assertEq(tokenAmount,   TOKEN_AMOUNT);
-        assertEq(idrxAmount,    IDRX_AMOUNT);
-        assertEq(requester,     cust1);
-        assertEq(approvalCount, 1);
-        assertFalse(executed);
-    }
-
-    function test_requestMint_preventsDoublePending() public {
-        _requestMint();
-        vm.expectRevert(abi.encodeWithSelector(MintRequestPending.selector, "BUMIP"));
-        vm.prank(cust1);
-        protocol.requestMint("BUMIP", "Pulsar Bumi Resources", "BUMI", TOKEN_AMOUNT, IDRX_AMOUNT, ATTEST);
-    }
-
-    // ─── approveMint ──────────────────────────────────────────────────────────
-
-    function test_approveMint_incrementsCount() public {
-        uint256 proposalId = _requestMint();
-        vm.prank(cust2);
-        protocol.approveMint(proposalId);
-        (,,,,,,,, uint8 approvalCount,,,) = protocol.proposals(proposalId);
-        assertEq(approvalCount, 2);
-    }
-
-    function test_approveMint_rejectsDouble() public {
-        uint256 proposalId = _requestMint();
-        vm.prank(cust2);
-        protocol.approveMint(proposalId);
-        vm.expectRevert(abi.encodeWithSelector(AlreadyApproved.selector, proposalId, cust2));
-        vm.prank(cust2);
-        protocol.approveMint(proposalId);
-    }
-
-    // ─── executeMint (V4-native) ───────────────────────────────────────────────
-
-    function test_executeMint_pullsIDRXAtExecution() public {
-        uint256 proposalId = _requestMint();
-        _reachThreshold(proposalId);
-
-        uint256 balanceBeforeExec = idrxToken.balanceOf(cust1);
-
-        vm.startPrank(cust1);
-        idrxToken.approve(address(protocol), IDRX_AMOUNT);
-        protocol.executeMint(proposalId, _defaultSqrtPrice());
-        vm.stopPrank();
-
-        uint256 balanceAfterExec = idrxToken.balanceOf(cust1);
-        assertLe(balanceBeforeExec - balanceAfterExec, IDRX_AMOUNT, "must pull at most IDRX_AMOUNT");
-        assertLt(balanceAfterExec, balanceBeforeExec, "must pull some IDRX from requester");
-    }
-
-    function test_executeMint_createsV4Pool() public {
-        _mintAndPool();
-
-        // A V4 pool key is now registered and the ticker is live on V4.
-        (,,, , address hooks) = _poolKey("BUMIP");
-        assertEq(hooks, address(hook), "V4 pool must carry the fee hook after executeMint");
-        assertTrue(protocol.isV4Migrated("BUMIP"), "ticker must be V4-native after first mint");
-    }
-
-    function test_executeMint_emitsV4PoolCreated() public {
-        uint256 proposalId = _requestMint();
-        _reachThreshold(proposalId);
-
-        vm.startPrank(cust1);
-        idrxToken.approve(address(protocol), IDRX_AMOUNT);
-        vm.expectEmit(true, false, false, false, address(protocol));
-        emit PulsarProtocol.V4PoolCreated("BUMIP", 0);
-        protocol.executeMint(proposalId, _defaultSqrtPrice());
-        vm.stopPrank();
-    }
-
-    function test_executeMint_secondMintEmitsV4LiquidityAdded() public {
-        _mintAndPool();
-
-        // Second mint adds to the existing V4 pool (no new pool created).
-        vm.prank(cust2);
-        uint256 secondId = protocol.requestMint("BUMIP", "Pulsar Bumi Resources", "BUMI", TOKEN_AMOUNT, IDRX_AMOUNT, ATTEST);
-        vm.prank(cust1);
-        protocol.approveMint(secondId);
-        vm.prank(cust3);
-        protocol.approveMint(secondId);
-
-        vm.prank(admin);
-        idrxToken.mint(cust2, IDRX_AMOUNT);
-
-        vm.startPrank(cust2);
-        idrxToken.approve(address(protocol), IDRX_AMOUNT);
-        vm.expectEmit(true, false, false, false, address(protocol));
-        emit PulsarProtocol.V4LiquidityAdded("BUMIP", 0, 0);
-        protocol.executeMint(secondId, _defaultSqrtPrice());
-        vm.stopPrank();
-    }
-
-    function test_executeMint_revertsWithoutIDRXApproval() public {
-        uint256 proposalId = _requestMint();
-        _reachThreshold(proposalId);
-        vm.prank(cust1);
-        vm.expectRevert();
-        protocol.executeMint(proposalId, _defaultSqrtPrice());
-    }
-
-    function test_executeMint_revertsIfNotRequester() public {
-        uint256 proposalId = _requestMint();
-        _reachThreshold(proposalId);
-        vm.expectRevert(abi.encodeWithSelector(NotRequester.selector, proposalId, cust2));
-        vm.prank(cust2);
-        protocol.executeMint(proposalId, _defaultSqrtPrice());
-    }
-
-    function test_executeMint_revertsIfThresholdNotMet() public {
-        uint256 proposalId = _requestMint();
-        vm.prank(cust1);
-        vm.expectRevert(abi.encodeWithSelector(ThresholdNotMet.selector, proposalId, 1, 3));
-        protocol.executeMint(proposalId, _defaultSqrtPrice());
-    }
-
-    function test_executeMint_revertsIfAlreadyExecuted() public {
-        uint256 proposalId = _requestMint();
-        _reachThreshold(proposalId);
-        vm.startPrank(cust1);
-        idrxToken.approve(address(protocol), IDRX_AMOUNT);
-        protocol.executeMint(proposalId, _defaultSqrtPrice());
-        vm.stopPrank();
-
-        vm.expectRevert(abi.encodeWithSelector(ProposalAlreadyExecuted.selector, proposalId));
-        vm.prank(cust1);
-        protocol.executeMint(proposalId, _defaultSqrtPrice());
-    }
-
-    // ─── rejectMint / executeRejectMint ──────────────────────────────────────
-
-    function test_executeRejectMint_noFunding_noRefund() public {
-        uint256 proposalId = _requestMint();
-        uint256 balanceBefore = idrxToken.balanceOf(cust1);
-
-        vm.prank(cust1);
-        protocol.rejectMint(proposalId);
-        vm.prank(cust2);
-        protocol.rejectMint(proposalId);
-        vm.prank(cust3);
-        protocol.rejectMint(proposalId);
-
-        vm.prank(cust1);
-        protocol.executeRejectMint(proposalId);
-
-        assertEq(idrxToken.balanceOf(cust1), balanceBefore, "no IDRX was locked so balance must be unchanged");
-        assertEq(protocol.mintLiquidityFunding(proposalId), 0);
-    }
-
-    function test_executeRejectMint_legacyFunding_refundsRequester() public {
-        uint256 proposalId = _requestMint();
-
-        vm.startPrank(cust1);
-        idrxToken.approve(address(protocol), IDRX_AMOUNT);
-        protocol.fundMintLiquidity(proposalId, IDRX_AMOUNT);
-        vm.stopPrank();
-
-        assertEq(protocol.mintLiquidityFunding(proposalId), IDRX_AMOUNT);
-        uint256 balanceBeforeReject = idrxToken.balanceOf(cust1);
-
-        vm.prank(cust1);
-        protocol.rejectMint(proposalId);
-        vm.prank(cust2);
-        protocol.rejectMint(proposalId);
-        vm.prank(cust3);
-        protocol.rejectMint(proposalId);
-
-        vm.prank(cust1);
-        protocol.executeRejectMint(proposalId);
-
-        assertEq(idrxToken.balanceOf(cust1), balanceBeforeReject + IDRX_AMOUNT, "locked IDRX must be refunded");
-        assertEq(protocol.mintLiquidityFunding(proposalId), 0, "funding mapping must be cleared");
-    }
-
-    function test_executeRejectMint_clearsPendingRequest() public {
-        uint256 proposalId = _requestMint();
-        assertTrue(protocol.hasPendingRequest("BUMIP"));
-
-        vm.prank(cust1);
-        protocol.rejectMint(proposalId);
-        vm.prank(cust2);
-        protocol.rejectMint(proposalId);
-        vm.prank(cust3);
-        protocol.rejectMint(proposalId);
-
-        vm.prank(cust1);
-        protocol.executeRejectMint(proposalId);
-        assertFalse(protocol.hasPendingRequest("BUMIP"), "pending flag must be cleared after rejection");
-    }
-
-    function test_executeRejectMint_revertsIfThresholdNotMet() public {
-        uint256 proposalId = _requestMint();
-        vm.prank(cust1);
-        protocol.rejectMint(proposalId);
-        vm.prank(cust2);
-        protocol.rejectMint(proposalId);
-
-        vm.expectRevert(abi.encodeWithSelector(ThresholdNotMet.selector, proposalId, 2, 3));
-        vm.prank(cust1);
-        protocol.executeRejectMint(proposalId);
-    }
-
-    // ─── Legacy: executeMint with pre-funded IDRX ────────────────────────────
-
-    function test_executeMint_legacyFunding_usesExistingIDRX() public {
-        uint256 proposalId = _requestMint();
-
-        vm.startPrank(cust1);
-        idrxToken.approve(address(protocol), IDRX_AMOUNT);
-        protocol.fundMintLiquidity(proposalId, IDRX_AMOUNT);
-        vm.stopPrank();
-
-        _reachThreshold(proposalId);
-        uint256 cust1BalanceBefore = idrxToken.balanceOf(cust1);
-
-        // No additional approve — IDRX already funded.
-        vm.prank(cust1);
-        protocol.executeMint(proposalId, _defaultSqrtPrice());
-
-        assertEq(idrxToken.balanceOf(cust1), cust1BalanceBefore, "fully-funded proposal must not pull additional IDRX");
-        assertTrue(protocol.isV4Migrated("BUMIP"), "V4 pool must be seeded");
-        assertEq(protocol.mintLiquidityFunding(proposalId), 0);
-    }
-
-    function test_executeMint_legacyPartialFunding_pullsShortfall() public {
-        uint256 proposalId = _requestMint();
-        uint256 partialFund = IDRX_AMOUNT / 2;
-
-        vm.startPrank(cust1);
-        idrxToken.approve(address(protocol), partialFund);
-        protocol.fundMintLiquidity(proposalId, partialFund);
-        vm.stopPrank();
-
-        _reachThreshold(proposalId);
-        uint256 balanceBefore = idrxToken.balanceOf(cust1);
-
-        vm.startPrank(cust1);
-        idrxToken.approve(address(protocol), IDRX_AMOUNT);
-        protocol.executeMint(proposalId, _defaultSqrtPrice());
-        vm.stopPrank();
-
-        uint256 pulled = balanceBefore - idrxToken.balanceOf(cust1);
-        assertLe(pulled, IDRX_AMOUNT - partialFund, "must not pull more than the shortfall");
-        assertTrue(protocol.isV4Migrated("BUMIP"), "V4 pool must be seeded");
-    }
-
-    // ─── Swap (V4) ──────────────────────────────────────────────────────────
-
-    function test_swapV4_buyStock_afterPoolCreated() public {
-        _mintAndPool();
-        uint256 received = _buyStock(trader, 250_000);
-        assertGt(received, 0, "trader must receive pStock tokens");
-    }
-
-    function test_swapV4_sellStock_afterPoolCreated() public {
-        address stockAddress = _mintAndPool();
-        _buyStock(trader, 250_000);
-        uint256 stockBalance = PulsarStock(stockAddress).balanceOf(trader);
-        assertGt(stockBalance, 0);
-
-        uint256 idrxBefore = idrxToken.balanceOf(trader);
-        vm.startPrank(trader);
-        PulsarStock(stockAddress).approve(address(protocol), stockBalance);
-        protocol.swapV4("BUMIP", stockBalance, 0, false);
-        vm.stopPrank();
-
-        assertGt(idrxToken.balanceOf(trader), idrxBefore, "trader must receive IDRX after selling");
-    }
-
-    function test_swapV4_revertsForUnknownTicker() public {
-        vm.prank(trader);
-        vm.expectRevert(abi.encodeWithSelector(V4PoolNotFound.selector, "XXXX"));
-        protocol.swapV4("XXXX", 1000, 0, true);
-    }
-
-    // ─── KYC / redeem ────────────────────────────────────────────────────────
-
-    function test_requestRedeem_revertsWithoutKYC() public {
-        address stockAddress = _mintAndPool();
-
-        address noKycUser = makeAddr("noKyc");
-        vm.prank(admin);
-        idrxToken.mint(noKycUser, 100_000);
-        vm.prank(noKycUser);
-        PulsarStock(stockAddress).approve(address(protocol), 1e18);
-
-        vm.prank(noKycUser);
-        vm.expectRevert(abi.encodeWithSelector(KYCRequired.selector, noKycUser));
-        protocol.requestRedeem("BUMIP", 1e18);
-    }
-
-    /// requestRedeem is permissionless: any KYC-approved wallet can call it directly.
-    function test_requestRedeem_permissionlessForNonCustodianKycUser() public {
-        address stockAddress = _mintAndPool();
-
-        address kycUser = makeAddr("kycUser");
-        vm.prank(admin);
-        idrxToken.mint(kycUser, 100_000);
-        vm.prank(cust1);
-        protocol.approveKYC(kycUser);
-
-        uint256 stockBalance = _buyStock(kycUser, 100_000);
-        vm.startPrank(kycUser);
-        PulsarStock(stockAddress).approve(address(protocol), stockBalance);
-        protocol.requestRedeem("BUMIP", stockBalance);
-        vm.stopPrank();
-
-        assertEq(protocol.redeemRequestCount(), 1, "non-custodian KYC user must be able to requestRedeem directly");
-    }
-
-    /// The V4 spot-price quote must value stock in raw IDRX correctly across the
-    /// 2-decimal / 18-decimal gap. At the seed price 1000 stock == 25 000.00 IDRX,
-    /// so 1 whole stock (1e18) ≈ 2 500 raw IDRX (25.00 IDRX).
-    function test_requestRedeem_v4QuoteChargesDecimalAwareFee() public {
-        address stockAddress = _mintAndPool();
-
-        vm.prank(admin);
-        protocol.setRedeemFeeBps(100); // 1%
-
-        address kycUser = makeAddr("kycUser2");
-        vm.prank(cust1);
-        protocol.approveKYC(kycUser);
-        vm.prank(admin);
-        idrxToken.mint(kycUser, 1_000_000);
-
-        // Give the user exactly 1 whole stock via a direct transfer from protocol
-        // holdings would bypass the pool; instead buy a known amount, then redeem it.
-        uint256 stockBought = _buyStock(kycUser, 300_000);
-        assertGt(stockBought, 0);
-
-        uint256 userIdrxBefore = idrxToken.balanceOf(kycUser);
-        vm.startPrank(kycUser);
-        PulsarStock(stockAddress).approve(address(protocol), stockBought);
-        idrxToken.approve(address(protocol), type(uint256).max);
-        protocol.requestRedeem("BUMIP", stockBought);
-        vm.stopPrank();
-
-        uint256 requestId = protocol.redeemRequestCount() - 1;
-        (,, , uint256 lockedFee,,,,,,) = protocol.redeemRequests(requestId);
-
-        // Fee must be ~1% of the stock's IDRX spot value and locked from the user.
-        assertGt(lockedFee, 0, "redeem fee must be quoted from the V4 spot price");
-        assertEq(userIdrxBefore - idrxToken.balanceOf(kycUser), lockedFee, "exactly the quoted fee must be locked");
-    }
-
-    // ─── Access control ───────────────────────────────────────────────────────
-
-    function test_nonCustodian_cannotRequestMint() public {
-        vm.prank(trader);
-        vm.expectRevert();
-        protocol.requestMint("BUMIP", "Pulsar Bumi Resources", "BUMI", TOKEN_AMOUNT, IDRX_AMOUNT, ATTEST);
-    }
-
-    function test_nonCustodian_cannotApproveKYC() public {
-        vm.prank(trader);
-        vm.expectRevert();
-        protocol.approveKYC(trader);
-    }
-
-    // ─── Circuit breaker ────────────────────────────────────────────────────
-
-    function test_pause_blocksExecuteMint() public {
-        uint256 proposalId = _requestMint();
-        _reachThreshold(proposalId);
-
-        vm.prank(cust1);
-        protocol.pause();
-
-        vm.startPrank(cust1);
-        idrxToken.approve(address(protocol), IDRX_AMOUNT);
-        vm.expectRevert(); // EnforcedPause
-        protocol.executeMint(proposalId, _defaultSqrtPrice());
-        vm.stopPrank();
-    }
-
-    function test_pause_thenUnpause_restoresExecuteMint() public {
-        uint256 proposalId = _requestMint();
-        _reachThreshold(proposalId);
-
-        vm.prank(cust1);
-        protocol.pause();
-        vm.prank(admin);
-        protocol.unpause();
-
-        vm.startPrank(cust1);
-        idrxToken.approve(address(protocol), IDRX_AMOUNT);
-        protocol.executeMint(proposalId, _defaultSqrtPrice()); // must succeed after unpause
-        vm.stopPrank();
-
-        assertFalse(protocol.paused());
-    }
-
-    function test_pause_onlyCustodian() public {
-        vm.prank(trader);
-        vm.expectRevert();
-        protocol.pause();
-    }
-
-    function test_unpause_onlyAdmin() public {
-        vm.prank(cust1);
-        protocol.pause();
-        vm.prank(cust1);
-        vm.expectRevert();
-        protocol.unpause();
-    }
-
-    function test_pause_leavesRejectPathOpen() public {
-        uint256 proposalId = _requestMint();
-
-        vm.prank(cust1);
-        protocol.pause();
-
-        vm.prank(cust1);
-        protocol.rejectMint(proposalId);
-        vm.prank(cust2);
-        protocol.rejectMint(proposalId);
-        vm.prank(cust3);
-        protocol.rejectMint(proposalId);
-
-        vm.prank(cust1);
-        protocol.executeRejectMint(proposalId); // must work despite pause
-        assertFalse(protocol.hasPendingRequest("BUMIP"));
-    }
-
-    function test_pause_blocksSwapV4() public {
-        _mintAndPool();
-        vm.prank(cust1);
-        protocol.pause();
-
-        vm.startPrank(trader);
-        idrxToken.approve(address(protocol), 100_000);
-        vm.expectRevert(); // EnforcedPause
-        protocol.swapV4("BUMIP", 100_000, 0, true);
-        vm.stopPrank();
-    }
-
-    // ─── Pool-level circuit breaker (pauseHook / unpauseHook) ─────────────────
-
-    /// pauseHook must halt swaps at the POOL level even though the protocol
-    /// itself is not paused — narrower than emergencyWithdrawV4 (no liquidity
-    /// pulled) and distinct from protocol.pause() (which only blocks the
-    /// protocol's own entry points).
-    function test_pauseHook_haltsSwapV4WithoutPullingLiquidity() public {
-        _mintAndPool();
-
-        vm.prank(cust1);
-        protocol.pauseHook();
-
-        assertTrue(hook.paused(), "hook must be paused");
-        assertFalse(protocol.paused(), "protocol itself must remain unpaused");
-        assertTrue(protocol.isV4Migrated("BUMIP"), "liquidity must NOT be pulled by pauseHook");
-
-        vm.startPrank(trader);
-        idrxToken.approve(address(protocol), 100_000);
-        vm.expectRevert();
-        protocol.swapV4("BUMIP", 100_000, 0, true);
-        vm.stopPrank();
-    }
-
-    function test_pauseHook_onlyCustodian() public {
-        _mintAndPool();
-        vm.prank(trader);
-        vm.expectRevert();
-        protocol.pauseHook();
-    }
-
-    function test_unpauseHook_onlyAdmin() public {
-        _mintAndPool();
-        vm.prank(cust1);
-        protocol.pauseHook();
-
-        vm.prank(cust1); // a custodian (non-admin) cannot unpause the hook
-        vm.expectRevert();
-        protocol.unpauseHook();
-    }
-
-    function test_unpauseHook_restoresSwapV4() public {
-        _mintAndPool();
-
-        vm.prank(cust1);
-        protocol.pauseHook();
-        vm.prank(admin);
-        protocol.unpauseHook();
-
-        assertFalse(hook.paused(), "hook must be unpaused");
-
-        uint256 received = _buyStock(trader, 100_000);
-        assertGt(received, 0, "swap must succeed again after unpauseHook");
-    }
-
-    // ─── Swap fee (hook + collectV4Fees) ──────────────────────────────────────
-
-    /// Buy side: the hook skims the protocol fee off the IDRX input as an ERC-6909
-    /// claim; collectV4Fees redeems it into accumulatedFees, exactly bps of input.
-    function test_swapV4_buyStock_feeAccruesToHookThenProtocol() public {
-        _mintAndPool();
-
-        vm.prank(admin);
-        protocol.setSwapFeeBps(20); // 0.2%
-
-        uint256 swapIn = 250_000;
-        uint256 expectedFee = (swapIn * 20) / 10_000;
-
-        _buyStock(trader, swapIn);
-
-        // Fee sits on the hook as an IDRX 6909 claim; not yet in accumulatedFees.
-        assertEq(poolManager.balanceOf(address(hook), idrxId), expectedFee, "hook must hold exactly the buy-side IDRX fee");
-        assertEq(protocol.accumulatedFees(), 0, "fee is not booked until collectV4Fees");
-
-        protocol.collectV4Fees();
-        assertEq(protocol.accumulatedFees(), expectedFee, "collectV4Fees must book the exact buy-side fee");
-        assertEq(poolManager.balanceOf(address(hook), idrxId), 0, "hook claim must be swept");
-    }
-
-    /// Sell side: the hook takes the fee from the IDRX output via afterSwap.
-    function test_swapV4_sellStock_feeAccruesFromOutput() public {
-        address stockAddress = _mintAndPool();
-
-        // Buy first (with fee already on) so trader holds stock to sell.
-        vm.prank(admin);
-        protocol.setSwapFeeBps(20); // 0.2%
-        _buyStock(trader, 250_000);
-        protocol.collectV4Fees(); // clear buy-side fee so we isolate the sell fee
-        uint256 feesBefore = protocol.accumulatedFees();
-
-        uint256 stockBalance = PulsarStock(stockAddress).balanceOf(trader);
-        uint256 idrxBefore = idrxToken.balanceOf(trader);
-
-        vm.startPrank(trader);
-        PulsarStock(stockAddress).approve(address(protocol), stockBalance);
-        protocol.swapV4("BUMIP", stockBalance, 0, false);
-        vm.stopPrank();
-
-        uint256 received = idrxToken.balanceOf(trader) - idrxBefore;
-        assertGt(received, 0, "trader must still receive net IDRX after fee");
-
-        protocol.collectV4Fees();
-        uint256 sellFee = protocol.accumulatedFees() - feesBefore;
-        assertGt(sellFee, 0, "sell-side protocol fee must be recorded");
-        // sell fee == floor((received + sellFee) * bps / 10000)
-        assertEq(sellFee, ((received + sellFee) * 20) / 10_000, "sell-side fee must match bps of gross output");
-    }
-
-    function test_swapV4_zeroFeeBps_noFeeAccrues() public {
-        address stockAddress = _mintAndPool();
-
-        // swapFeeBps stays at default 0.
-        _buyStock(trader, 250_000);
-        uint256 stockBalance = PulsarStock(stockAddress).balanceOf(trader);
-
-        uint256 idrxBefore = idrxToken.balanceOf(trader);
-        vm.startPrank(trader);
-        PulsarStock(stockAddress).approve(address(protocol), stockBalance);
-        protocol.swapV4("BUMIP", stockBalance, 0, false);
-        vm.stopPrank();
-
-        assertGt(idrxToken.balanceOf(trader), idrxBefore, "trader must receive IDRX with no protocol fee");
-        assertEq(poolManager.balanceOf(address(hook), idrxId), 0, "no hook fee claim when bps is 0");
-        protocol.collectV4Fees();
-        assertEq(protocol.accumulatedFees(), 0, "no fee should accrue when swapFeeBps is 0");
-    }
-
-    // ─── Fuzz: swap fee ───────────────────────────────────────────────────────
-
-    function testFuzz_swapV4_buyStock_feeMatchesFormula(uint256 feeBps, uint256 swapIn) public {
-        feeBps = bound(feeBps, 0, 1000); // max 10%, contract-enforced cap
-        swapIn = bound(swapIn, 10_000, 500_000); // within pool depth so no price-limit clipping
-
-        _mintAndPool();
-        vm.prank(admin);
-        protocol.setSwapFeeBps(feeBps);
-
-        uint256 expectedFee = (swapIn * feeBps) / 10_000;
-        _buyStock(trader, swapIn);
-
-        protocol.collectV4Fees();
-        assertEq(protocol.accumulatedFees(), expectedFee, "buy-side fee must match bps formula for any feeBps/amount");
-        assertLe(expectedFee, swapIn, "fee must never exceed the swapped-in amount");
-    }
-
-    function testFuzz_swapV4_sellStock_feeMatchesFormula(uint256 feeBps) public {
-        feeBps = bound(feeBps, 0, 1000);
-
-        address stockAddress = _mintAndPool();
-        _buyStock(trader, 250_000);
-        uint256 stockBalance = PulsarStock(stockAddress).balanceOf(trader);
-
-        vm.prank(admin);
-        protocol.setSwapFeeBps(feeBps);
-
-        uint256 idrxBefore = idrxToken.balanceOf(trader);
-        vm.startPrank(trader);
-        PulsarStock(stockAddress).approve(address(protocol), stockBalance);
-        protocol.swapV4("BUMIP", stockBalance, 0, false);
-        vm.stopPrank();
-
-        uint256 received = idrxToken.balanceOf(trader) - idrxBefore;
-        protocol.collectV4Fees();
-        uint256 feeCollected = protocol.accumulatedFees();
-        uint256 rawOut = received + feeCollected;
-
-        assertEq(feeCollected, (rawOut * feeBps) / 10_000, "sell-side fee must match bps formula for any feeBps");
-        assertLe(feeCollected, rawOut, "fee must never exceed the raw swap output");
-    }
-
-    // ─── Fuzz: distributeFees conservation ─────────────────────────────────────
-
-    function testFuzz_distributeFees_conservesTotalAcrossFeeRates(uint256 feeBps) public {
-        feeBps = bound(feeBps, 1, 1000);
-
-        _mintAndPool();
-        vm.prank(admin);
-        protocol.setSwapFeeBps(feeBps);
-
-        _buyStock(trader, 250_000);
-        protocol.collectV4Fees();
-
-        uint256 fees = protocol.accumulatedFees();
-        vm.assume(fees > 0);
-
-        uint256 treasuryBefore = idrxToken.balanceOf(admin);
-        uint256 cust1Before = idrxToken.balanceOf(cust1);
-        uint256 cust2Before = idrxToken.balanceOf(cust2);
-        uint256 cust3Before = idrxToken.balanceOf(cust3);
-
-        protocol.distributeFees();
-
-        uint256 treasuryGain = idrxToken.balanceOf(admin) - treasuryBefore;
-        uint256 cust1Gain = idrxToken.balanceOf(cust1) - cust1Before;
-        uint256 cust2Gain = idrxToken.balanceOf(cust2) - cust2Before;
-        uint256 cust3Gain = idrxToken.balanceOf(cust3) - cust3Before;
-
-        assertEq(protocol.accumulatedFees(), 0, "must reset after distribution");
-        assertEq(
-            treasuryGain + cust1Gain + cust2Gain + cust3Gain,
-            fees,
-            "distribution must conserve the full fee total exactly, for any feeBps"
-        );
-        assertEq(cust1Gain, cust2Gain, "equal split among active custodians");
-        assertEq(cust2Gain, cust3Gain, "equal split among active custodians");
-    }
-
-    // ─── distributeFees ───────────────────────────────────────────────────────
-
-    function test_distributeFees_revertsBelowThreshold() public {
-        vm.prank(admin);
-        protocol.setMinimumDistributionThreshold(1_000_000);
-
-        vm.expectRevert(abi.encodeWithSelector(BelowDistributionThreshold.selector, 0, 1_000_000));
-        protocol.distributeFees();
-    }
-
-    function test_distributeFees_splitsToTreasuryAndActiveCustodians() public {
-        _mintAndPool();
-
-        vm.prank(admin);
-        protocol.setSwapFeeBps(20); // 0.2%
-
-        _buyStock(trader, 250_000);
-        protocol.collectV4Fees();
-
-        uint256 fees = protocol.accumulatedFees();
-        assertGt(fees, 0);
-
-        // Active custodians: cust1 (requester) + cust2, cust3 (approvers) = 3.
-        uint256 expectedTreasuryShare = (fees * 30) / 100;
-        uint256 expectedCustodianPool = fees - expectedTreasuryShare;
-        uint256 expectedPerCustodian = expectedCustodianPool / 3;
-        uint256 expectedRemainder = expectedCustodianPool - (expectedPerCustodian * 3);
-
-        uint256 treasuryBefore = idrxToken.balanceOf(admin); // treasury == admin
-        uint256 cust1Before = idrxToken.balanceOf(cust1);
-
-        protocol.distributeFees();
-
-        assertEq(protocol.accumulatedFees(), 0, "accumulatedFees must reset after distribution");
-        assertEq(idrxToken.balanceOf(admin) - treasuryBefore, expectedTreasuryShare + expectedRemainder, "treasury gets 30% + remainder");
-        assertEq(idrxToken.balanceOf(cust1) - cust1Before, expectedPerCustodian, "active custodian gets an equal 1/3 share");
-    }
-
-    /// A redeem fee still locked as pending escrow must never be swept by
-    /// distributeFees, since it may still need to be refunded on reject.
-    function test_distributeFees_doesNotTouchPendingRedeemEscrow() public {
-        address stockAddress = _mintAndPool();
-
-        vm.prank(admin);
-        protocol.setRedeemFeeBps(100); // 1% exit fee
-
-        _buyStock(trader, 250_000);
-        uint256 stockBalance = PulsarStock(stockAddress).balanceOf(trader);
-
-        // trader requests redeem — locks stock + redeem fee IDRX as PENDING escrow.
-        vm.startPrank(trader);
-        PulsarStock(stockAddress).approve(address(protocol), stockBalance);
-        idrxToken.approve(address(protocol), type(uint256).max);
-        protocol.requestRedeem("BUMIP", stockBalance);
-        vm.stopPrank();
-
-        uint256 requestId = protocol.redeemRequestCount() - 1;
-        (,, , uint256 lockedFee,,,,,,) = protocol.redeemRequests(requestId);
-        assertGt(lockedFee, 0, "redeem fee must be locked pending a decision");
-        assertEq(protocol.accumulatedFees(), 0, "pending redeem fee must NOT be in accumulatedFees yet");
-
-        // Separately generate confirmed swap-fee revenue.
-        vm.prank(admin);
-        protocol.setSwapFeeBps(20); // 0.2%
-        _buyStock(trader, 250_000);
-        protocol.collectV4Fees();
-
-        uint256 confirmedFees = protocol.accumulatedFees();
-        assertGt(confirmedFees, 0, "swap fee must accrue separately from the pending redeem escrow");
-
-        protocol.distributeFees();
-        assertEq(protocol.accumulatedFees(), 0, "confirmed fees must be distributed");
-
-        // Reject the pending redeem — must still refund the FULL locked fee.
-        vm.prank(cust1);
-        protocol.rejectRedeem(requestId);
-        vm.prank(cust2);
-        protocol.rejectRedeem(requestId);
-        vm.prank(cust3);
-        protocol.rejectRedeem(requestId);
-
-        uint256 traderIdrxBefore = idrxToken.balanceOf(trader);
-        uint256 traderStockBefore = PulsarStock(stockAddress).balanceOf(trader);
-
-        vm.prank(cust1); // first rejecter
-        protocol.executeReject(requestId);
-
-        assertEq(
-            idrxToken.balanceOf(trader),
-            traderIdrxBefore + lockedFee,
-            "locked redeem fee must be fully refunded even after an unrelated distributeFees call"
-        );
-        assertEq(
-            PulsarStock(stockAddress).balanceOf(trader),
-            traderStockBefore + stockBalance,
-            "locked stock must be fully refunded"
-        );
-    }
-
-    function test_distributeFees_revertsWithNoActiveCustodians() public {
-        address[] memory noCustodians = new address[](0);
-        PulsarProtocol freshImpl = new PulsarProtocol();
-        ERC1967Proxy freshProxy = new ERC1967Proxy(
-            address(freshImpl),
-            abi.encodeCall(PulsarProtocol.initialize, (admin, makeAddr("router"), address(idrxToken), noCustodians, admin))
-        );
-        PulsarProtocol fresh = PulsarProtocol(address(freshProxy));
-        PulsarProtocolOps freshOps = new PulsarProtocolOps();
-        vm.prank(admin);
-        fresh.setOpsContract(address(freshOps));
-
-        vm.expectRevert(NoActiveCustodians.selector);
-        fresh.distributeFees();
-    }
-
-    // ─── collectV4Fees edge cases ──────────────────────────────────────────────
-
-    function test_collectV4Fees_noFees_isNoOp() public {
-        _mintAndPool();
-        protocol.collectV4Fees(); // no swaps yet
-        assertEq(protocol.accumulatedFees(), 0, "collecting with no accrued fees must be a no-op");
-    }
-
-    // ─── Internal helpers ──────────────────────────────────────────────────────
-
-    /// Reads the stored V4 PoolKey fields for a ticker via the public mapping getter.
-    function _poolKey(string memory ticker)
-        internal
-        view
-        returns (address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks)
-    {
-        (Currency c0, Currency c1, uint24 f, int24 ts, IHooks h) = protocol.poolKeys(ticker);
-        return (Currency.unwrap(c0), Currency.unwrap(c1), f, ts, address(h));
+    function _idrx(address account) internal view returns (uint256) {
+        return idrxToken.balanceOf(account);
     }
 }
-
-// Bring custom error selectors into scope for vm.expectRevert
-error MintRequestPending(string ticker);
-error AlreadyApproved(uint256 proposalId, address custodian);
-error NotRequester(uint256 proposalId, address caller);
-error ThresholdNotMet(uint256 proposalId, uint8 current, uint8 required);
-error ProposalAlreadyExecuted(uint256 proposalId);
-error KYCRequired(address wallet);
-error BelowDistributionThreshold(uint256 balance, uint256 threshold);
-error NoActiveCustodians();
-error V4PoolNotFound(string ticker);

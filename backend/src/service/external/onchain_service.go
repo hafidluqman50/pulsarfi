@@ -1,364 +1,360 @@
 package external
 
 import (
-	"context"
-	"fmt"
-	"math/big"
-	"strings"
-	"sync"
-	"time"
+    "context"
+    "fmt"
+    "math/big"
+    "strings"
+    "sync"
+    "github.com/horizonlabs/pulsarfi-backend/src/abi"
+    agentcore "github.com/horizonlabs/pulsarfi-backend/src/app/core/agent"
+    "github.com/horizonlabs/pulsarfi-backend/src/config"
+    "github.com/horizonlabs/pulsarfi-backend/src/contracts"
+    "github.com/horizonlabs/pulsarfi-backend/src/model"
 
-	"github.com/ethereum/go-ethereum/accounts/abi/bind"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
-	"github.com/ethereum/go-ethereum/ethclient"
-	"github.com/horizonlabs/pulsarfi-backend/src/abi"
-	agentcore "github.com/horizonlabs/pulsarfi-backend/src/app/core/agent"
-	"github.com/horizonlabs/pulsarfi-backend/src/config"
-	"github.com/horizonlabs/pulsarfi-backend/src/contracts"
-	"github.com/horizonlabs/pulsarfi-backend/src/model"
+    "github.com/ethereum/go-ethereum/accounts/abi/bind"
+    "github.com/ethereum/go-ethereum/common"
+    "github.com/ethereum/go-ethereum/crypto"
+    "github.com/ethereum/go-ethereum/ethclient"
 )
 
-// OnchainService is the app's on-chain service: it wraps the abigen-generated
-// AgentTaskManager binding (src/abi) with a real signer (AGENT_WALLET). It
-// lives in external because it faces the chain, not the agent domain — the
-// agent's own interfaces (OrchestratorChainClient, ChainSubTaskRecorder,
-// executor.TaskExecutor) are satisfied structurally, so nothing here imports
-// the agent packages.
-//
-// Nonce synchronization: a sync.Mutex protects all mutating on-chain
-// submissions signed by AGENT_WALLET, ensuring serial execution and preventing
-// nonce collisions under concurrent chat turns.
+const onchainSummaryMaximumLength = 300
+
 type OnchainService struct {
-	contract    *abi.AgentTaskManager
-	ethClient   *ethclient.Client
-	privateKey  *bind.TransactOpts
-	chainID     *big.Int
-	idrxAddress common.Address
-	mu          sync.Mutex
+    contract *abi.AgentTaskManager
+    ethClient *ethclient.Client
+    transactor *bind.TransactOpts
+    submissionLock sync.Mutex
 }
 
-// NewOnchainService dials the RPC, loads the signing key and binds the
-// AgentTaskManager contract from cfg. It returns an error (never panics) when
-// the configuration is incomplete or the chain is unreachable; callers keep the
-// existing "disabled, not fatal" behaviour.
-func NewOnchainService(ctx context.Context, cfg config.OnchainConfig) (*OnchainService, error) {
-	ethClient, err := ethclient.DialContext(ctx, cfg.RPCURL)
-	if err != nil {
-		return nil, fmt.Errorf("onchain: dial rpc: %w", err)
-	}
+// ctx: dial and chain id lookup context.
+// onchainConfig: RPC URL, agent wallet key and AgentTaskManager address.
+func NewOnchainService(ctx context.Context, onchainConfig config.OnchainConfig) (*OnchainService, error) {
+    ethClient, err := ethclient.DialContext(ctx, onchainConfig.RPCURL)
+    if err != nil {
+        return nil, fmt.Errorf("onchain: dial rpc: %w", err)
+    }
 
-	privateKey, err := crypto.HexToECDSA(cfg.AgentWalletPrivateKey)
-	if err != nil {
-		return nil, fmt.Errorf("onchain: parse AGENT_WALLET_PRIVATE_KEY: %w", err)
-	}
+    privateKey, err := crypto.HexToECDSA(onchainConfig.AgentWalletPrivateKey)
+    if err != nil {
+        return nil, fmt.Errorf("onchain: parse agent wallet private key: %w", err)
+    }
 
-	chainID, err := ethClient.ChainID(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("onchain: fetch chain id: %w", err)
-	}
+    chainID, err := ethClient.ChainID(ctx)
+    if err != nil {
+        return nil, fmt.Errorf("onchain: fetch chain id: %w", err)
+    }
 
-	auth, err := bind.NewKeyedTransactorWithChainID(privateKey, chainID)
-	if err != nil {
-		return nil, fmt.Errorf("onchain: build transactor: %w", err)
-	}
+    transactor, err := bind.NewKeyedTransactorWithChainID(privateKey, chainID)
+    if err != nil {
+        return nil, fmt.Errorf("onchain: build transactor: %w", err)
+    }
 
-	contract, err := abi.NewAgentTaskManager(common.HexToAddress(cfg.AgentTaskManager), ethClient)
-	if err != nil {
-		return nil, fmt.Errorf("onchain: bind contract: %w", err)
-	}
+    contract, err := abi.NewAgentTaskManager(common.HexToAddress(onchainConfig.AgentTaskManager), ethClient)
+    if err != nil {
+        return nil, fmt.Errorf("onchain: bind contract: %w", err)
+    }
 
-	var idrx common.Address
-	if cfg.IDRXAddress != "" {
-		idrx = common.HexToAddress(cfg.IDRXAddress)
-	}
-
-	return &OnchainService{
-		contract:    contract,
-		ethClient:   ethClient,
-		privateKey:  auth,
-		chainID:     chainID,
-		idrxAddress: idrx,
-	}, nil
+    return &OnchainService{contract: contract, ethClient: ethClient, transactor: transactor}, nil
 }
 
-// authFor returns a fresh TransactOpts per call bound to ctx — never
-// mutates the shared s.privateKey concurrently.
-func (s *OnchainService) authFor(ctx context.Context) *bind.TransactOpts {
-	opts := *s.privateKey
-	opts.Context = ctx
-	return &opts
+func (service *OnchainService) CreateTask(ctx context.Context, owner string, isActionable bool, summary string, promptHash [32]byte) (uint64, error) {
+    service.submissionLock.Lock()
+    defer service.submissionLock.Unlock()
+
+    transaction, err := service.contract.CreateTask(service.transactOptions(ctx), common.HexToAddress(owner), isActionable, summary, promptHash)
+    if err != nil {
+        return 0, fmt.Errorf("onchain: createTask: %w", err)
+    }
+
+    receipt, err := bind.WaitMined(ctx, service.ethClient, transaction)
+    if err != nil {
+        return 0, fmt.Errorf("onchain: wait createTask: %w", err)
+    }
+
+    for _, receiptLog := range receipt.Logs {
+        event, err := service.contract.ParseTaskCreated(*receiptLog)
+        if err == nil {
+            return event.TaskId.Uint64(), nil
+        }
+    }
+
+    return 0, fmt.Errorf("onchain: createTask: TaskCreated event not found in receipt %s", transaction.Hash())
 }
 
-func (s *OnchainService) CreateTask(ctx context.Context, owner string, isActionable bool, summary string, promptHash [32]byte) (uint64, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (service *OnchainService) MarkActionable(ctx context.Context, onChainTaskID uint64) error {
+    service.submissionLock.Lock()
+    defer service.submissionLock.Unlock()
 
-	opts := s.authFor(ctx)
-	tx, err := s.contract.CreateTask(opts, common.HexToAddress(owner), isActionable, summary, promptHash)
-	if err != nil {
-		return 0, fmt.Errorf("onchain: createTask: %w", err)
-	}
-	receipt, err := bind.WaitMined(ctx, s.ethClient, tx)
-	if err != nil {
-		return 0, fmt.Errorf("onchain: wait createTask: %w", err)
-	}
-	for _, log := range receipt.Logs {
-		if event, err := s.contract.ParseTaskCreated(*log); err == nil {
-			return event.TaskId.Uint64(), nil
-		}
-	}
-	return 0, fmt.Errorf("onchain: createTask: TaskCreated event not found in receipt %s", tx.Hash())
+    transaction, err := service.contract.MarkActionable(service.transactOptions(ctx), new(big.Int).SetUint64(onChainTaskID))
+    if err != nil {
+        return fmt.Errorf("onchain: markActionable: %w", err)
+    }
+
+    _, err = bind.WaitMined(ctx, service.ethClient, transaction)
+
+    return err
 }
 
-// MarkActionable flips a Task from informational to actionable on-chain —
-// needed because a Task can open before its own parameters are fully known
-// (Supervisor's intake may still be gathering answers), so isActionable at
-// createTask time can genuinely still be false when the request turns out
-// actionable once the user finishes answering.
-func (s *OnchainService) MarkActionable(ctx context.Context, onChainTaskID uint64) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// ctx: request context.
+// onChainTaskID: AgentTaskManager task id.
+// permission: the terms the task owner signed, the deadline and the owner's EIP-712 signature.
+func (service *OnchainService) GrantTradePermission(ctx context.Context, onChainTaskID uint64, permission contracts.TradePermission) error {
+    service.submissionLock.Lock()
+    defer service.submissionLock.Unlock()
 
-	opts := s.authFor(ctx)
-	tx, err := s.contract.MarkActionable(opts, new(big.Int).SetUint64(onChainTaskID))
-	if err != nil {
-		return fmt.Errorf("onchain: markActionable: %w", err)
-	}
-	_, err = bind.WaitMined(ctx, s.ethClient, tx)
-	return err
+    taskID := new(big.Int).SetUint64(onChainTaskID)
+
+    existing, err := service.contract.TradePermissions(&bind.CallOpts{Context: ctx}, taskID)
+    if err == nil && existing.ExpiresAt > 0 {
+        return nil
+    }
+
+    terms, err := service.toPermissionTerms(permission)
+    if err != nil {
+        return err
+    }
+
+    deadline := big.NewInt(permission.Deadline.Unix())
+
+    transaction, err := service.contract.GrantTradePermission(service.transactOptions(ctx), taskID, terms, deadline, permission.OwnerSignature)
+    if err != nil {
+        return fmt.Errorf("onchain: grantTradePermission: %w", err)
+    }
+
+    _, err = bind.WaitMined(ctx, service.ethClient, transaction)
+
+    return err
 }
 
-func (s *OnchainService) GrantTradePermission(ctx context.Context, onChainTaskID uint64, totalBudget string, duration time.Duration, maxAmountPerTrade string, cooldownInterval uint32) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (service *OnchainService) RecordSubTasks(ctx context.Context, onChainTaskID uint64, rows []model.AgentSubTask) ([]uint64, string, error) {
+    service.submissionLock.Lock()
+    defer service.submissionLock.Unlock()
 
-	// Idempotency check: if trade permission was already confirmed on-chain
-	// (e.g. previous network timeout or retry), treat as success.
-	optsCall := &bind.CallOpts{Context: ctx}
-	if perm, err := s.contract.TradePermissions(optsCall, new(big.Int).SetUint64(onChainTaskID)); err == nil && perm.ExpiresAt > 0 {
-		return nil
-	}
+    records, err := service.toSubTaskRecords(onChainTaskID, rows)
+    if err != nil {
+        return nil, "", err
+    }
 
-	budget, ok := new(big.Int).SetString(totalBudget, 10)
-	if !ok {
-		return fmt.Errorf("onchain: grantTradePermission: invalid totalBudget %q", totalBudget)
-	}
-	maxTrade := big.NewInt(0)
-	if maxAmountPerTrade != "" {
-		if m, ok := new(big.Int).SetString(maxAmountPerTrade, 10); ok {
-			maxTrade = m
-		}
-	}
-	cooldown := big.NewInt(int64(cooldownInterval))
+    transaction, err := service.contract.RecordSubTasks(service.transactOptions(ctx), new(big.Int).SetUint64(onChainTaskID), records)
+    if err != nil {
+        return nil, "", fmt.Errorf("onchain: recordSubTasks: %w", err)
+    }
 
-	opts := s.authFor(ctx)
-	tx, err := s.contract.GrantTradePermission(opts, new(big.Int).SetUint64(onChainTaskID), budget, big.NewInt(int64(duration.Seconds())), maxTrade, cooldown)
-	if err != nil {
-		return fmt.Errorf("onchain: grantTradePermission: %w", err)
-	}
-	_, err = bind.WaitMined(ctx, s.ethClient, tx)
-	return err
+    receipt, err := bind.WaitMined(ctx, service.ethClient, transaction)
+    if err != nil {
+        return nil, "", fmt.Errorf("onchain: wait recordSubTasks: %w", err)
+    }
+
+    subTaskIDs := make([]uint64, 0, len(rows))
+    for _, receiptLog := range receipt.Logs {
+        event, err := service.contract.ParseSubTaskRecorded(*receiptLog)
+        if err != nil {
+            continue
+        }
+
+        subTaskIDs = append(subTaskIDs, event.SubTaskId.Uint64())
+    }
+
+    if len(subTaskIDs) != len(rows) {
+        return nil, "", fmt.Errorf("onchain: recordSubTasks: expected %d SubTaskRecorded events, got %d in receipt %s", len(rows), len(subTaskIDs), transaction.Hash())
+    }
+
+    return subTaskIDs, transaction.Hash().Hex(), nil
 }
 
-// subTaskAgentEnum/subTaskStatusEnum mirror
-// AgentTaskManager.sol's TaskAgent/SubTaskStatus enum ordering exactly —
-// Solidity enums are just integers in declaration order, there is no
-// runtime name lookup to rely on.
-func subTaskAgentEnum(agentName string) (uint8, error) {
-	switch strings.ToLower(agentName) {
-	case "supervisor":
-		return 0, nil
-	case "analyzer":
-		return 1, nil
-	case "executor":
-		return 2, nil
-	default:
-		return 0, fmt.Errorf("onchain: unknown agent %q", agentName)
-	}
+func (service *OnchainService) CancelTask(ctx context.Context, onChainTaskID uint64) error {
+    service.submissionLock.Lock()
+    defer service.submissionLock.Unlock()
+
+    transaction, err := service.contract.CancelTask(service.transactOptions(ctx), new(big.Int).SetUint64(onChainTaskID))
+    if err != nil {
+        return fmt.Errorf("onchain: cancelTask: %w", err)
+    }
+
+    _, err = bind.WaitMined(ctx, service.ethClient, transaction)
+
+    return err
 }
 
-func subTaskStatusEnum(status string) (uint8, error) {
-	switch strings.ToLower(status) {
-	case "done":
-		return 0, nil
-	case "failed":
-		return 1, nil
-	case "needs_input":
-		return 2, nil
-	default:
-		return 0, fmt.Errorf("onchain: unknown sub task status %q", status)
-	}
+// ctx: request context.
+// onChainTaskID: AgentTaskManager task id.
+// subTaskID: on-chain id of the recorded decide step.
+// ticker: stock ticker; the contract derives the token from it.
+// side: buy or sell.
+// amount: raw input amount for the side.
+// minimumOutputAmount: raw minimum output, must be above zero.
+// summary: label stored in the trade record.
+// reasoningHash: hash of the decide step reasoning.
+func (service *OnchainService) ExecuteTrade(ctx context.Context, onChainTaskID uint64, subTaskID uint64, ticker string, side contracts.TradeSide, amount *big.Int, minimumOutputAmount *big.Int, summary string, reasoningHash [32]byte) (*agentcore.ExecuteTradeOutput, error) {
+    service.submissionLock.Lock()
+    defer service.submissionLock.Unlock()
+
+    transaction, err := service.contract.ExecuteTrade(
+        service.transactOptions(ctx),
+        new(big.Int).SetUint64(onChainTaskID),
+        new(big.Int).SetUint64(subTaskID),
+        ticker,
+        service.toTradeSide(side),
+        amount,
+        minimumOutputAmount,
+        summary,
+        reasoningHash,
+    )
+    if err != nil {
+        return nil, fmt.Errorf("onchain: executeTrade: %w", err)
+    }
+
+    receipt, err := bind.WaitMined(ctx, service.ethClient, transaction)
+    if err != nil {
+        return nil, fmt.Errorf("onchain: wait executeTrade: %w", err)
+    }
+
+    for _, receiptLog := range receipt.Logs {
+        event, err := service.contract.ParseTradeExecuted(*receiptLog)
+        if err != nil {
+            continue
+        }
+
+        output := &agentcore.ExecuteTradeOutput{
+            TxHash: transaction.Hash().Hex(),
+            TradeID: event.TradeId.Uint64(),
+            BlockNumber: receipt.BlockNumber.Int64(),
+            LogIndex: int(receiptLog.Index),
+            Amount: amount,
+            ReceivedAmount: minimumOutputAmount,
+            ProtocolFee: big.NewInt(0),
+        }
+
+        tradeRecord, err := service.contract.Trades(&bind.CallOpts{Context: ctx}, event.TradeId)
+        if err == nil && tradeRecord.Amount != nil && tradeRecord.Amount.Sign() > 0 {
+            output.Amount = tradeRecord.Amount
+        }
+
+        if err == nil && tradeRecord.ReceivedAmount != nil && tradeRecord.ReceivedAmount.Sign() > 0 {
+            output.ReceivedAmount = tradeRecord.ReceivedAmount
+        }
+        return output, nil
+    }
+
+    return nil, fmt.Errorf("onchain: executeTrade: TradeExecuted event not found in receipt %s", transaction.Hash())
 }
 
-// RecordSubTasks converts each off-chain row into the on-chain
-// SubTaskRecord shape. reasoningHash/outputHash are computed here, not
-// stored off-chain — agent_sub_tasks keeps the full Reasoning/Output text
-// verbatim (see model.AgentSubTask's own comment on why it's TEXT, not
-// JSONB), this is simply keccak256 of those exact bytes.
-//
-// RoutingTarget is not currently captured by agent_sub_tasks at all (no
-// such column exists) — passed through as "" until that gap is closed,
-// not invented.
-// RecordSubTasks returns the contract's own assigned ids alongside the tx
-// hash — previously discarded entirely. Parsed from each row's own
-// SubTaskRecorded event in the mined receipt, in emission order, which the
-// contract guarantees matches the input order (recordSubTasks's own for-loop
-// emits one event per record, in the order given).
-func (s *OnchainService) RecordSubTasks(ctx context.Context, onChainTaskID uint64, rows []model.AgentSubTask) ([]uint64, string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (service *OnchainService) TradePermissionRemaining(ctx context.Context, onChainTaskID uint) (string, error) {
+    permission, err := service.contract.TradePermissions(&bind.CallOpts{Context: ctx}, new(big.Int).SetUint64(uint64(onChainTaskID)))
+    if err != nil {
+        return "", fmt.Errorf("onchain: tradePermissions: %w", err)
+    }
 
-	records := make([]abi.AgentTaskManagerSubTaskRecord, 0, len(rows))
-	for _, row := range rows {
-		agentEnum, err := subTaskAgentEnum(row.Agent)
-		if err != nil {
-			return nil, "", err
-		}
-		statusEnum, err := subTaskStatusEnum(row.Status)
-		if err != nil {
-			return nil, "", err
-		}
-		output := ""
-		if row.Output != nil {
-			output = *row.Output
-		}
-		records = append(records, abi.AgentTaskManagerSubTaskRecord{
-			TaskId:               new(big.Int).SetUint64(onChainTaskID),
-			Agent:                agentEnum,
-			StepName:             row.StepName,
-			Status:               statusEnum,
-			RoutingTarget:        "",
-			Summary:              truncateSummary(row.Reasoning),
-			ReasoningHash:        crypto.Keccak256Hash([]byte(row.Reasoning)),
-			OutputHash:           crypto.Keccak256Hash([]byte(output)),
-			DecisionHash:         common.HexToHash(row.DecisionHash),
-			PreviousDecisionHash: common.HexToHash(row.PrevDecisionHash),
-		})
-	}
-
-	opts := s.authFor(ctx)
-	tx, err := s.contract.RecordSubTasks(opts, new(big.Int).SetUint64(onChainTaskID), records)
-	if err != nil {
-		return nil, "", fmt.Errorf("onchain: recordSubTasks: %w", err)
-	}
-	receipt, err := bind.WaitMined(ctx, s.ethClient, tx)
-	if err != nil {
-		return nil, "", fmt.Errorf("onchain: wait recordSubTasks: %w", err)
-	}
-
-	subTaskIDs := make([]uint64, 0, len(rows))
-	for _, log := range receipt.Logs {
-		event, err := s.contract.ParseSubTaskRecorded(*log)
-		if err != nil {
-			continue
-		}
-		subTaskIDs = append(subTaskIDs, event.SubTaskId.Uint64())
-	}
-	if len(subTaskIDs) != len(rows) {
-		return nil, "", fmt.Errorf("onchain: recordSubTasks: expected %d SubTaskRecorded events, got %d in receipt %s", len(rows), len(subTaskIDs), tx.Hash())
-	}
-	return subTaskIDs, tx.Hash().Hex(), nil
+    return new(big.Int).Sub(permission.TotalBudget, permission.UsedBudget).String(), nil
 }
 
-func (s *OnchainService) CancelTask(ctx context.Context, onChainTaskID uint64) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (service *OnchainService) transactOptions(ctx context.Context) *bind.TransactOpts {
+    options := *service.transactor
+    options.Context = ctx
 
-	opts := s.authFor(ctx)
-	tx, err := s.contract.CancelTask(opts, new(big.Int).SetUint64(onChainTaskID))
-	if err != nil {
-		return fmt.Errorf("onchain: cancelTask: %w", err)
-	}
-	_, err = bind.WaitMined(ctx, s.ethClient, tx)
-	return err
+    return &options
 }
 
-// tradeSideEnum mirrors AgentTaskManager.sol's TradeSide enum ordering
-// exactly (Buy=0, Sell=1) — same integer-by-declaration-order rule as
-// subTaskAgentEnum/subTaskStatusEnum above.
-func tradeSideEnum(side contracts.TradeSide) uint8 {
-	if side == contracts.TradeSideSell {
-		return 1
-	}
-	return 0
+func (service *OnchainService) toPermissionTerms(permission contracts.TradePermission) (abi.AgentTaskManagerTradePermissionTerms, error) {
+    totalBudget, ok := new(big.Int).SetString(permission.TotalBudget, 10)
+    if !ok {
+        return abi.AgentTaskManagerTradePermissionTerms{}, fmt.Errorf("onchain: grantTradePermission: invalid total budget %q", permission.TotalBudget)
+    }
+
+    maximumAmountPerTrade := big.NewInt(0)
+    if permission.MaxAmountPerTrade != "" {
+        parsed, ok := new(big.Int).SetString(permission.MaxAmountPerTrade, 10)
+        if !ok {
+            return abi.AgentTaskManagerTradePermissionTerms{}, fmt.Errorf("onchain: grantTradePermission: invalid max amount per trade %q", permission.MaxAmountPerTrade)
+        }
+
+        maximumAmountPerTrade = parsed
+    }
+
+    return abi.AgentTaskManagerTradePermissionTerms{
+        Side: service.toTradeSide(permission.Side),
+        Ticker: permission.Ticker,
+        TotalBudget: totalBudget,
+        Duration: big.NewInt(int64(permission.Duration.Seconds())),
+        MaxAmountPerTrade: maximumAmountPerTrade,
+        CooldownInterval: big.NewInt(int64(permission.CooldownInterval)),
+    }, nil
 }
 
-// ExecuteTrade calls the real contract — subTaskID must already be
-// on-chain (SubTaskRecorder.Record is chain-first, so this is guaranteed by
-// the time submit_trade reaches this call), token is the stock's own ERC20
-// contract address (used by the contract for a Sell; ignored for a Buy, which
-// always pulls IDRX directly — passed through unconditionally regardless of
-// side, since the contract decides what to do with it), and
-// amount/minimumOutputAmount are already in the correct raw units for the
-// given side (that conversion happens in submit_trade, not here).
-func (s *OnchainService) ExecuteTrade(ctx context.Context, onChainTaskID uint64, subTaskID uint64, token common.Address, ticker string, side contracts.TradeSide, amount *big.Int, minimumOutputAmount *big.Int, summary string, reasoningHash [32]byte) (*agentcore.ExecuteTradeOutput, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if side == contracts.TradeSideBuy {
-		if idrxAddr, err := s.contract.Idrx(nil); err == nil && idrxAddr != (common.Address{}) {
-			token = idrxAddr
-		} else if s.idrxAddress != (common.Address{}) {
-			token = s.idrxAddress
-		}
-	}
-	opts := s.authFor(ctx)
-	tx, err := s.contract.ExecuteTrade(opts,
-		new(big.Int).SetUint64(onChainTaskID),
-		new(big.Int).SetUint64(subTaskID),
-		token, ticker, tradeSideEnum(side), amount, minimumOutputAmount, summary, reasoningHash,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("onchain: executeTrade: %w", err)
-	}
-	receipt, err := bind.WaitMined(ctx, s.ethClient, tx)
-	if err != nil {
-		return nil, fmt.Errorf("onchain: wait executeTrade: %w", err)
-	}
-	for _, log := range receipt.Logs {
-		if event, err := s.contract.ParseTradeExecuted(*log); err == nil {
-			tradeID := event.TradeId.Uint64()
-			out := &agentcore.ExecuteTradeOutput{
-				TxHash:         tx.Hash().Hex(),
-				TradeID:        tradeID,
-				BlockNumber:    receipt.BlockNumber.Int64(),
-				LogIndex:       int(log.Index),
-				Amount:         amount,
-				ReceivedAmount: minimumOutputAmount,
-				ProtocolFee:    big.NewInt(0),
-			}
-			if tradeRecord, err := s.contract.Trades(&bind.CallOpts{Context: ctx}, event.TradeId); err == nil {
-				if tradeRecord.Amount != nil && tradeRecord.Amount.Sign() > 0 {
-					out.Amount = tradeRecord.Amount
-				}
-				if tradeRecord.ReceivedAmount != nil && tradeRecord.ReceivedAmount.Sign() > 0 {
-					out.ReceivedAmount = tradeRecord.ReceivedAmount
-				}
-			}
-			return out, nil
-		}
-	}
-	return nil, fmt.Errorf("onchain: executeTrade: TradeExecuted event not found in receipt %s", tx.Hash())
+func (service *OnchainService) toSubTaskRecords(onChainTaskID uint64, rows []model.AgentSubTask) ([]abi.AgentTaskManagerSubTaskRecord, error) {
+    records := make([]abi.AgentTaskManagerSubTaskRecord, 0, len(rows))
+    for _, row := range rows {
+        agent, err := service.toSubTaskAgent(row.Agent)
+        if err != nil {
+            return nil, err
+        }
+
+        status, err := service.toSubTaskStatus(row.Status)
+        if err != nil {
+            return nil, err
+        }
+
+        output := ""
+        if row.Output != nil {
+            output = *row.Output
+        }
+
+        records = append(records, abi.AgentTaskManagerSubTaskRecord{
+            TaskId: new(big.Int).SetUint64(onChainTaskID),
+            Agent: agent,
+            StepName: row.StepName,
+            Status: status,
+            RoutingTarget: "",
+            Summary: service.truncateSummary(row.Reasoning),
+            ReasoningHash: crypto.Keccak256Hash([]byte(row.Reasoning)),
+            OutputHash: crypto.Keccak256Hash([]byte(output)),
+            DecisionHash: common.HexToHash(row.DecisionHash),
+            PreviousDecisionHash: common.HexToHash(row.PrevDecisionHash),
+        })
+    }
+
+    return records, nil
 }
 
-// truncateSummary bounds what gets written on-chain as a Sub Task's
-// "short" summary — agent_sub_tasks has no separate short-summary column
-// (only the full Reasoning text), so this is a defensive cap against an
-// unexpectedly long reasoning string driving up gas, not a design choice
-// to duplicate the full text on-chain.
-func truncateSummary(s string) string {
-	const max = 300
-	if len(s) <= max {
-		return s
-	}
-	return s[:max]
+func (service *OnchainService) toSubTaskAgent(agentName string) (uint8, error) {
+    switch strings.ToLower(agentName) {
+    case "supervisor":
+        return 0, nil
+    case "analyzer":
+        return 1, nil
+    case "executor":
+        return 2, nil
+    default:
+        return 0, fmt.Errorf("onchain: unknown agent %q", agentName)
+    }
 }
 
-func (s *OnchainService) TradePermissionRemaining(ctx context.Context, onChainTaskID uint) (string, error) {
-	permission, err := s.contract.TradePermissions(&bind.CallOpts{Context: ctx}, new(big.Int).SetUint64(uint64(onChainTaskID)))
-	if err != nil {
-		return "", fmt.Errorf("onchain: tradePermissions: %w", err)
-	}
-	remaining := new(big.Int).Sub(permission.TotalBudget, permission.UsedBudget)
-	return remaining.String(), nil
+func (service *OnchainService) toSubTaskStatus(status string) (uint8, error) {
+    switch strings.ToLower(status) {
+    case "done":
+        return 0, nil
+    case "failed":
+        return 1, nil
+    case "needs_input":
+        return 2, nil
+    default:
+        return 0, fmt.Errorf("onchain: unknown sub task status %q", status)
+    }
+}
+
+func (service *OnchainService) toTradeSide(side contracts.TradeSide) uint8 {
+    if side == contracts.TradeSideSell {
+        return 1
+    }
+
+    return 0
+}
+
+func (service *OnchainService) truncateSummary(summary string) string {
+    if len(summary) <= onchainSummaryMaximumLength {
+        return summary
+    }
+
+    return summary[:onchainSummaryMaximumLength]
 }

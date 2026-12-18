@@ -1,0 +1,23 @@
+{
+  "fps": 30,
+  "duration": 900,
+  "scenes": {
+    "week": { "from": 0, "duration": 180 },
+    "news": { "from": 180, "duration": 180 },
+    "locked": { "from": 360, "duration": 120 },
+    "solution": { "from": 480, "duration": 300 },
+    "end": { "from": 780, "duration": 120 }
+  },
+  "local": {
+    "weekCountStart": 96,
+    "weekCountEnd": 150,
+    "newsPulse": 62,
+    "newsGap": 118,
+    "lockedClank": 52,
+    "solutionVault": 30,
+    "solutionMint": 104,
+    "solutionOrbit": 140,
+    "solutionRedeem": 214,
+    "endLogo": 4
+  }
+}

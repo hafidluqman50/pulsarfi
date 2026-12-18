@@ -28,6 +28,11 @@ Never violate the repository directory structure or place files in unauthorized 
 ### 1.4 Documentation & Workplanning (`docs/`)
 - **`docs/plans/`**: Work plans, architectural specifications, and technical changelogs.
 
+### 1.5 Promo Video (`promo/`)
+- Standalone Remotion project for marketing videos. Never imported by `frontend/`, `backend/` or `smart-contract/`.
+- Brand tokens are copied from `frontend/app/globals.css`; update both when the palette changes.
+- Rendered files go to `promo/out/` and are git-ignored. See `docs/plans/promo-video-remotion.md`.
+
 ---
 
 ## 2. Strict Workplanning Sequence: Docs -> Implementation

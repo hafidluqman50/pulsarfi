@@ -1,0 +1,37 @@
+/* Ported verbatim from frontend/app/globals.css (subset used by the promo). Keep in sync (AGENTS.md §1.5). */
+:root {
+  --canvas: #fbfaf7; --canvas-soft: #f3f0ea; --sheet-2: #efebe3; --ink: #16110e; --ink-soft: #2a231e; --body: #6b635c;
+  --hairline: #e3ddd2; --hairline-strong: #bcb2a3; --merah: #c8102e; --merah-deep: #9a0c24; --merah-soft: #fbeceb; --putih: #ffffff;
+  --positive: #1f7a4b; --negative: #c8102e; --ticker: #7a6f64; --ink-line: #4a423d; --hairline-soft: #e9e4dc; --canvas-sunk: #f0ece3;
+  --warn: #a8730a; --warn-soft: #fdf6e6;
+  --font-inter: "Inter"; --font-fraunces: "Fraunces"; --font-jetbrains-mono: "JetBrains Mono"; --font-instrument-serif: "Instrument Serif";
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+.app { color: var(--ink); font: 16px/1.5 "Inter", ui-sans-serif, system-ui, sans-serif; font-feature-settings: "ss01", "cv11"; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.app *, .app *::before, .app *::after { box-sizing: border-box; min-width: 0; }
+.display { font-family: "Fraunces", "Times New Roman", serif; font-weight: 400; letter-spacing: -0.02em; }
+.display-it { font-family: "Instrument Serif", serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
+.mono { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-feature-settings: "tnum", "zero"; }
+.eyebrow { font-family: "Inter", sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-soft); }
+.btn { appearance: none; border: 0; font-family: "Inter", sans-serif; font-weight: 600; letter-spacing: 0.01em; font-size: 14px; padding: 12px 18px; border-radius: 0; }
+.btn-primary { background: var(--ink); color: var(--putih); box-shadow: 0 4px 0 -1px #fff, 0 5px 0 -1px #16110e; }
+.btn-merah { background: var(--merah); color: var(--putih); box-shadow: 0 4px 0 -1px #fff, 0 5px 0 -1px #9a0c24; }
+.btn-outline { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+.hairline { border-bottom: 1px solid var(--hairline); }
+.hairline-top { border-top: 1px solid var(--hairline); }
+.hairline-strong { border-bottom: 1px solid var(--ink); }
+.paper-stack { background: #fff; border: 1px solid var(--hairline); box-shadow: 0 1px 0 #e3ddd2, 0 4px 0 -2px #f3f0ea, 0 5px 0 -2px #e3ddd2, 0 9px 0 -4px #efebe3, 0 10px 0 -4px #e3ddd2, 0 22px 30px -16px rgba(22,17,14,.25); }
+.paper-stack-3 { background: #fff; border: 1px solid var(--hairline); box-shadow: 0 1px 0 #e3ddd2, 0 5px 0 -2px #f3f0ea, 0 6px 0 -2px #e3ddd2, 0 11px 0 -4px #efebe3, 0 12px 0 -4px #e3ddd2, 0 17px 0 -6px #ebe6dc, 0 18px 0 -6px #e3ddd2, 0 40px 50px -24px rgba(22,17,14,.35); }
+.paper-sheaf { position: relative; }
+.paper-sheaf::before { content: ""; position: absolute; inset: 0; background: #efebe3; border: 1px solid #bcb2a3; transform: translate(8px, 8px) rotate(1deg); }
+.paper-sheaf::after { content: ""; position: absolute; inset: 0; background: #f3f0ea; border: 1px solid #bcb2a3; transform: translate(4px, 4px) rotate(.4deg); }
+.paper-sheaf > .sheet { position: relative; z-index: 1; background: #fff; border: 1px solid var(--ink); box-shadow: 0 30px 50px -20px rgba(22,17,14,.35); }
+.paper-toast { display: flex; gap: 12px; padding: 12px 14px; background: #fff; border: 1px solid var(--hairline); box-shadow: 0 5px 0 -2px #fbfaf7, 0 6px 0 -2px #e3ddd2, 0 18px 22px -14px rgba(22,17,14,.3); font-family: "Inter", sans-serif; color: var(--ink); }
+.paper-toast[data-type="success"] { border-top: 3px solid var(--positive); rotate: -.3deg; }
+.paper-toast [data-title] { font-size: 13px; font-weight: 600; }
+.paper-toast [data-description] { margin-top: 2px; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; color: var(--body); }
+.tab { padding: 8px 0; font-weight: 600; font-size: 14px; color: var(--body); border-bottom: 2px solid transparent; }
+.tab.active { color: var(--ink); border-bottom-color: var(--merah); }
+.mover-paper { position: relative; background: var(--canvas); }
