@@ -32,6 +32,19 @@
   },
   {
     "type": "function",
+    "name": "GUARDIAN_ROLE",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "THRESHOLD",
     "inputs": [],
     "outputs": [
@@ -58,7 +71,7 @@
   },
   {
     "type": "function",
-    "name": "accumulatedFees",
+    "name": "accumulatedLiquidityFees",
     "inputs": [],
     "outputs": [
       {
@@ -71,7 +84,57 @@
   },
   {
     "type": "function",
-    "name": "addV4Liquidity",
+    "name": "accumulatedTradeFees",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "activityPeriod",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "activityPoints",
+    "inputs": [
+      {
+        "name": "period",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "custodian",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "points",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "addLiquidity",
     "inputs": [
       {
         "name": "ticker",
@@ -87,6 +150,16 @@
         "name": "stockAmount",
         "type": "uint256",
         "internalType": "uint256"
+      },
+      {
+        "name": "sqrtPriceLowerX96",
+        "type": "uint160",
+        "internalType": "uint160"
+      },
+      {
+        "name": "sqrtPriceUpperX96",
+        "type": "uint160",
+        "internalType": "uint160"
       }
     ],
     "outputs": [],
@@ -133,26 +206,47 @@
   },
   {
     "type": "function",
-    "name": "collectV4Fees",
+    "name": "carriedLiquidityFees",
     "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "closeExpiredMint",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
     "outputs": [],
     "stateMutability": "nonpayable"
   },
   {
     "type": "function",
-    "name": "configureV4",
+    "name": "closeExpiredRedeem",
     "inputs": [
       {
-        "name": "poolManager_",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "swapHook_",
-        "type": "address",
-        "internalType": "address"
+        "name": "requestId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "collectFees",
+    "inputs": [],
     "outputs": [],
     "stateMutability": "nonpayable"
   },
@@ -165,7 +259,7 @@
   },
   {
     "type": "function",
-    "name": "emergencyWithdrawV4",
+    "name": "emergencyWithdraw",
     "inputs": [
       {
         "name": "ticker",
@@ -184,11 +278,6 @@
         "name": "proposalId",
         "type": "uint256",
         "internalType": "uint256"
-      },
-      {
-        "name": "sqrtPriceX96",
-        "type": "uint160",
-        "internalType": "uint160"
       }
     ],
     "outputs": [],
@@ -226,24 +315,6 @@
     "inputs": [
       {
         "name": "proposalId",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "fundMintLiquidity",
-    "inputs": [
-      {
-        "name": "proposalId",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "amount",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -303,22 +374,22 @@
   },
   {
     "type": "function",
-    "name": "hasApproved",
+    "name": "hasApprovedMint",
     "inputs": [
       {
-        "name": "",
+        "name": "proposalId",
         "type": "uint256",
         "internalType": "uint256"
       },
       {
-        "name": "",
+        "name": "custodian",
         "type": "address",
         "internalType": "address"
       }
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "voted",
         "type": "bool",
         "internalType": "bool"
       }
@@ -330,19 +401,19 @@
     "name": "hasApprovedRedeem",
     "inputs": [
       {
-        "name": "",
+        "name": "requestId",
         "type": "uint256",
         "internalType": "uint256"
       },
       {
-        "name": "",
+        "name": "custodian",
         "type": "address",
         "internalType": "address"
       }
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "voted",
         "type": "bool",
         "internalType": "bool"
       }
@@ -354,14 +425,14 @@
     "name": "hasPendingRequest",
     "inputs": [
       {
-        "name": "",
+        "name": "ticker",
         "type": "string",
         "internalType": "string"
       }
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "pending",
         "type": "bool",
         "internalType": "bool"
       }
@@ -373,19 +444,19 @@
     "name": "hasRejectedMint",
     "inputs": [
       {
-        "name": "",
+        "name": "proposalId",
         "type": "uint256",
         "internalType": "uint256"
       },
       {
-        "name": "",
+        "name": "custodian",
         "type": "address",
         "internalType": "address"
       }
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "voted",
         "type": "bool",
         "internalType": "bool"
       }
@@ -397,19 +468,19 @@
     "name": "hasRejectedRedeem",
     "inputs": [
       {
-        "name": "",
+        "name": "requestId",
         "type": "uint256",
         "internalType": "uint256"
       },
       {
-        "name": "",
+        "name": "custodian",
         "type": "address",
         "internalType": "address"
       }
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "voted",
         "type": "bool",
         "internalType": "bool"
       }
@@ -458,12 +529,12 @@
     "name": "initialize",
     "inputs": [
       {
-        "name": "admin",
+        "name": "admin_",
         "type": "address",
         "internalType": "address"
       },
       {
-        "name": "router_",
+        "name": "guardian_",
         "type": "address",
         "internalType": "address"
       },
@@ -473,14 +544,29 @@
         "internalType": "address"
       },
       {
-        "name": "custodians",
-        "type": "address[]",
-        "internalType": "address[]"
-      },
-      {
         "name": "treasury_",
         "type": "address",
         "internalType": "address"
+      },
+      {
+        "name": "poolManager_",
+        "type": "address",
+        "internalType": "contract IPoolManager"
+      },
+      {
+        "name": "swapHook_",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "opsContract_",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "custodians_",
+        "type": "address[]",
+        "internalType": "address[]"
       }
     ],
     "outputs": [],
@@ -491,33 +577,14 @@
     "name": "isActiveCustodian",
     "inputs": [
       {
-        "name": "",
+        "name": "custodian",
         "type": "address",
         "internalType": "address"
       }
     ],
     "outputs": [
       {
-        "name": "",
-        "type": "bool",
-        "internalType": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "isV4Migrated",
-    "inputs": [
-      {
-        "name": "",
-        "type": "string",
-        "internalType": "string"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
+        "name": "active",
         "type": "bool",
         "internalType": "bool"
       }
@@ -529,14 +596,14 @@
     "name": "kycApproved",
     "inputs": [
       {
-        "name": "",
+        "name": "wallet",
         "type": "address",
         "internalType": "address"
       }
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "approved",
         "type": "bool",
         "internalType": "bool"
       }
@@ -545,45 +612,7 @@
   },
   {
     "type": "function",
-    "name": "migrateV2ToV4",
-    "inputs": [
-      {
-        "name": "ticker",
-        "type": "string",
-        "internalType": "string"
-      },
-      {
-        "name": "sqrtPriceX96",
-        "type": "uint160",
-        "internalType": "uint160"
-      },
-      {
-        "name": "tickSpacing",
-        "type": "int24",
-        "internalType": "int24"
-      },
-      {
-        "name": "lpFee",
-        "type": "uint24",
-        "internalType": "uint24"
-      },
-      {
-        "name": "minIdrxOut",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "minStockOut",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "minimumDistributionThreshold",
+    "name": "liquidityFeeBasisPoints",
     "inputs": [],
     "outputs": [
       {
@@ -596,14 +625,8 @@
   },
   {
     "type": "function",
-    "name": "mintLiquidityFunding",
-    "inputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
+    "name": "minimumDistributionThreshold",
+    "inputs": [],
     "outputs": [
       {
         "name": "",
@@ -658,7 +681,7 @@
     "name": "poolKeys",
     "inputs": [
       {
-        "name": "",
+        "name": "ticker",
         "type": "string",
         "internalType": "string"
       }
@@ -723,7 +746,7 @@
     "name": "proposals",
     "inputs": [
       {
-        "name": "",
+        "name": "proposalId",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -760,9 +783,19 @@
         "internalType": "bytes32"
       },
       {
-        "name": "__deprecatedDestination",
-        "type": "uint8",
-        "internalType": "uint8"
+        "name": "initialSqrtPriceX96",
+        "type": "uint160",
+        "internalType": "uint160"
+      },
+      {
+        "name": "sqrtPriceLowerX96",
+        "type": "uint160",
+        "internalType": "uint160"
+      },
+      {
+        "name": "sqrtPriceUpperX96",
+        "type": "uint160",
+        "internalType": "uint160"
       },
       {
         "name": "requester",
@@ -775,19 +808,24 @@
         "internalType": "uint8"
       },
       {
+        "name": "rejectCount",
+        "type": "uint8",
+        "internalType": "uint8"
+      },
+      {
         "name": "executed",
         "type": "bool",
         "internalType": "bool"
       },
       {
-        "name": "rejectInitiator",
-        "type": "address",
-        "internalType": "address"
+        "name": "rejected",
+        "type": "bool",
+        "internalType": "bool"
       },
       {
-        "name": "rejectCount",
-        "type": "uint8",
-        "internalType": "uint8"
+        "name": "createdAt",
+        "type": "uint64",
+        "internalType": "uint64"
       }
     ],
     "stateMutability": "view"
@@ -831,7 +869,7 @@
   },
   {
     "type": "function",
-    "name": "redeemFeeBps",
+    "name": "redeemFeeBasisPoints",
     "inputs": [],
     "outputs": [
       {
@@ -860,7 +898,7 @@
     "name": "redeemRequests",
     "inputs": [
       {
-        "name": "",
+        "name": "requestId",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -887,6 +925,16 @@
         "internalType": "uint256"
       },
       {
+        "name": "approvalCount",
+        "type": "uint8",
+        "internalType": "uint8"
+      },
+      {
+        "name": "rejectCount",
+        "type": "uint8",
+        "internalType": "uint8"
+      },
+      {
         "name": "processed",
         "type": "bool",
         "internalType": "bool"
@@ -897,24 +945,9 @@
         "internalType": "bool"
       },
       {
-        "name": "approveInitiator",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "rejectInitiator",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "approvalCount",
-        "type": "uint8",
-        "internalType": "uint8"
-      },
-      {
-        "name": "rejectCount",
-        "type": "uint8",
-        "internalType": "uint8"
+        "name": "createdAt",
+        "type": "uint64",
+        "internalType": "uint64"
       }
     ],
     "stateMutability": "view"
@@ -996,6 +1029,21 @@
         "name": "attestationHash",
         "type": "bytes32",
         "internalType": "bytes32"
+      },
+      {
+        "name": "initialSqrtPriceX96",
+        "type": "uint160",
+        "internalType": "uint160"
+      },
+      {
+        "name": "sqrtPriceLowerX96",
+        "type": "uint160",
+        "internalType": "uint160"
+      },
+      {
+        "name": "sqrtPriceUpperX96",
+        "type": "uint160",
+        "internalType": "uint160"
       }
     ],
     "outputs": [
@@ -1020,6 +1068,24 @@
         "name": "tokenAmount",
         "type": "uint256",
         "internalType": "uint256"
+      },
+      {
+        "name": "maximumFeeIdrx",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "revokeCustodian",
+    "inputs": [
+      {
+        "name": "custodian",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "outputs": [],
@@ -1058,25 +1124,12 @@
   },
   {
     "type": "function",
-    "name": "router",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "address",
-        "internalType": "contract IUniswapV2Router02"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "setIDRX",
+    "name": "setLiquidityFeeBasisPoints",
     "inputs": [
       {
-        "name": "idrx_",
-        "type": "address",
-        "internalType": "address"
+        "name": "newFeeBasisPoints",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [],
@@ -1110,10 +1163,10 @@
   },
   {
     "type": "function",
-    "name": "setRedeemFeeBps",
+    "name": "setRedeemFeeBasisPoints",
     "inputs": [
       {
-        "name": "feeBps",
+        "name": "newFeeBasisPoints",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -1123,23 +1176,10 @@
   },
   {
     "type": "function",
-    "name": "setRouter",
+    "name": "setTradeFeeBasisPoints",
     "inputs": [
       {
-        "name": "router_",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "setSwapFeeBps",
-    "inputs": [
-      {
-        "name": "feeBps",
+        "name": "newFeeBasisPoints",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -1165,14 +1205,14 @@
     "name": "stocks",
     "inputs": [
       {
-        "name": "",
+        "name": "ticker",
         "type": "string",
         "internalType": "string"
       }
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "stock",
         "type": "address",
         "internalType": "address"
       }
@@ -1200,16 +1240,31 @@
   },
   {
     "type": "function",
-    "name": "swapFeeBps",
-    "inputs": [],
-    "outputs": [
+    "name": "swap",
+    "inputs": [
       {
-        "name": "",
+        "name": "ticker",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "amountIn",
         "type": "uint256",
         "internalType": "uint256"
+      },
+      {
+        "name": "minimumAmountOut",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "buyStock",
+        "type": "bool",
+        "internalType": "bool"
       }
     ],
-    "stateMutability": "view"
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -1226,31 +1281,35 @@
   },
   {
     "type": "function",
-    "name": "swapV4",
+    "name": "totalActivityPoints",
     "inputs": [
       {
-        "name": "ticker",
-        "type": "string",
-        "internalType": "string"
-      },
-      {
-        "name": "amountIn",
+        "name": "period",
         "type": "uint256",
         "internalType": "uint256"
-      },
-      {
-        "name": "minOut",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "buyStock",
-        "type": "bool",
-        "internalType": "bool"
       }
     ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
+    "outputs": [
+      {
+        "name": "points",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "tradeFeeBasisPoints",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -1318,22 +1377,41 @@
   },
   {
     "type": "event",
-    "name": "FeesDistributed",
+    "name": "CustodianRevoked",
     "inputs": [
       {
-        "name": "treasuryAmount",
+        "name": "custodian",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "guardian",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "EmergencyWithdrawn",
+    "inputs": [
+      {
+        "name": "ticker",
+        "type": "string",
+        "indexed": true,
+        "internalType": "string"
+      },
+      {
+        "name": "idrxRecovered",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
       },
       {
-        "name": "custodianAmount",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      },
-      {
-        "name": "recipientCount",
+        "name": "stockRecovered",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1343,13 +1421,50 @@
   },
   {
     "type": "event",
-    "name": "IDRXUpdated",
+    "name": "FeesCollected",
     "inputs": [
       {
-        "name": "idrx",
-        "type": "address",
+        "name": "tradeFees",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "liquidityFees",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "FeesDistributed",
+    "inputs": [
+      {
+        "name": "period",
+        "type": "uint256",
         "indexed": true,
-        "internalType": "address"
+        "internalType": "uint256"
+      },
+      {
+        "name": "tradeFees",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "liquidityFees",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "carriedLiquidityFees",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
       }
     ],
     "anonymous": false
@@ -1389,6 +1504,44 @@
         "type": "address",
         "indexed": true,
         "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "LiquidityAdded",
+    "inputs": [
+      {
+        "name": "ticker",
+        "type": "string",
+        "indexed": true,
+        "internalType": "string"
+      },
+      {
+        "name": "idrxAmount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "stockAmount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "LiquidityFeeBasisPointsUpdated",
+    "inputs": [
+      {
+        "name": "feeBasisPoints",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
       }
     ],
     "anonymous": false
@@ -1446,6 +1599,56 @@
   },
   {
     "type": "event",
+    "name": "MintExpired",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "closer",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "MintLeftoverReturned",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "executor",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "idrxAmount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "stockAmount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "MintRejected",
     "inputs": [
       {
@@ -1455,7 +1658,7 @@
         "internalType": "uint256"
       },
       {
-        "name": "rejectInitiator",
+        "name": "executor",
         "type": "address",
         "indexed": true,
         "internalType": "address"
@@ -1541,6 +1744,25 @@
   },
   {
     "type": "event",
+    "name": "PoolCreated",
+    "inputs": [
+      {
+        "name": "ticker",
+        "type": "string",
+        "indexed": true,
+        "internalType": "string"
+      },
+      {
+        "name": "sqrtPriceX96",
+        "type": "uint160",
+        "indexed": false,
+        "internalType": "uint160"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "RedeemApproved",
     "inputs": [
       {
@@ -1575,7 +1797,7 @@
         "internalType": "uint256"
       },
       {
-        "name": "initiator",
+        "name": "executor",
         "type": "address",
         "indexed": true,
         "internalType": "address"
@@ -1585,10 +1807,29 @@
   },
   {
     "type": "event",
-    "name": "RedeemFeeBpsUpdated",
+    "name": "RedeemExpired",
     "inputs": [
       {
-        "name": "feeBps",
+        "name": "requestId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "closer",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RedeemFeeBasisPointsUpdated",
+    "inputs": [
+      {
+        "name": "feeBasisPoints",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1607,7 +1848,7 @@
         "internalType": "uint256"
       },
       {
-        "name": "initiator",
+        "name": "executor",
         "type": "address",
         "indexed": true,
         "internalType": "address"
@@ -1754,19 +1995,6 @@
   },
   {
     "type": "event",
-    "name": "RouterUpdated",
-    "inputs": [
-      {
-        "name": "router",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
     "name": "StockDeployed",
     "inputs": [
       {
@@ -1786,10 +2014,34 @@
   },
   {
     "type": "event",
-    "name": "SwapFeeBpsUpdated",
+    "name": "Swapped",
     "inputs": [
       {
-        "name": "feeBps",
+        "name": "ticker",
+        "type": "string",
+        "indexed": true,
+        "internalType": "string"
+      },
+      {
+        "name": "user",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "buyStock",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      },
+      {
+        "name": "amountIn",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "amountOut",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1855,6 +2107,19 @@
   },
   {
     "type": "event",
+    "name": "TradeFeeBasisPointsUpdated",
+    "inputs": [
+      {
+        "name": "feeBasisPoints",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "TreasuryUpdated",
     "inputs": [
       {
@@ -1893,169 +2158,6 @@
     "anonymous": false
   },
   {
-    "type": "event",
-    "name": "V2ToV4Migrated",
-    "inputs": [
-      {
-        "name": "ticker",
-        "type": "string",
-        "indexed": true,
-        "internalType": "string"
-      },
-      {
-        "name": "idrxRecovered",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      },
-      {
-        "name": "stockRecovered",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "V4Configured",
-    "inputs": [
-      {
-        "name": "poolManager",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      },
-      {
-        "name": "swapHook",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "V4EmergencyWithdrawn",
-    "inputs": [
-      {
-        "name": "ticker",
-        "type": "string",
-        "indexed": true,
-        "internalType": "string"
-      },
-      {
-        "name": "idrxRecovered",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      },
-      {
-        "name": "stockRecovered",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "V4FeesCollected",
-    "inputs": [
-      {
-        "name": "idrxAmount",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "V4LiquidityAdded",
-    "inputs": [
-      {
-        "name": "ticker",
-        "type": "string",
-        "indexed": true,
-        "internalType": "string"
-      },
-      {
-        "name": "idrxAmount",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      },
-      {
-        "name": "stockAmount",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "V4PoolCreated",
-    "inputs": [
-      {
-        "name": "ticker",
-        "type": "string",
-        "indexed": true,
-        "internalType": "string"
-      },
-      {
-        "name": "sqrtPriceX96",
-        "type": "uint160",
-        "indexed": false,
-        "internalType": "uint160"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "V4Swapped",
-    "inputs": [
-      {
-        "name": "ticker",
-        "type": "string",
-        "indexed": true,
-        "internalType": "string"
-      },
-      {
-        "name": "user",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      },
-      {
-        "name": "buyStock",
-        "type": "bool",
-        "indexed": false,
-        "internalType": "bool"
-      },
-      {
-        "name": "amountIn",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      },
-      {
-        "name": "amountOut",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      }
-    ],
-    "anonymous": false
-  },
-  {
     "type": "error",
     "name": "AccessControlBadConfirmation",
     "inputs": []
@@ -2084,6 +2186,38 @@
         "name": "target",
         "type": "address",
         "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "AlreadyVoted",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "custodian",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "BelowDistributionThreshold",
+    "inputs": [
+      {
+        "name": "balance",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "threshold",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ]
   },
@@ -2120,6 +2254,28 @@
   },
   {
     "type": "error",
+    "name": "FeeAboveMaximum",
+    "inputs": [
+      {
+        "name": "feeBasisPoints",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "FeeChangeNotAllowed",
+    "inputs": [
+      {
+        "name": "caller",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "InvalidAddress",
     "inputs": []
   },
@@ -2132,6 +2288,17 @@
     "type": "error",
     "name": "InvalidInitialization",
     "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidSqrtPrice",
+    "inputs": [
+      {
+        "name": "sqrtPriceX96",
+        "type": "uint160",
+        "internalType": "uint160"
+      }
+    ]
   },
   {
     "type": "error",
@@ -2157,6 +2324,17 @@
   },
   {
     "type": "error",
+    "name": "NotCustodian",
+    "inputs": [
+      {
+        "name": "account",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "NotInitializing",
     "inputs": []
   },
@@ -2167,28 +2345,77 @@
   },
   {
     "type": "error",
-    "name": "NotRequester",
-    "inputs": [
-      {
-        "name": "proposalId",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "caller",
-        "type": "address",
-        "internalType": "address"
-      }
-    ]
-  },
-  {
-    "type": "error",
     "name": "OpsNotConfigured",
     "inputs": []
   },
   {
     "type": "error",
-    "name": "ProposalAlreadyExecuted",
+    "name": "PoolExists",
+    "inputs": [
+      {
+        "name": "ticker",
+        "type": "string",
+        "internalType": "string"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "PoolNotFound",
+    "inputs": [
+      {
+        "name": "ticker",
+        "type": "string",
+        "internalType": "string"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "PoolPriceOutOfBounds",
+    "inputs": [
+      {
+        "name": "sqrtPriceX96",
+        "type": "uint160",
+        "internalType": "uint160"
+      },
+      {
+        "name": "sqrtPriceLowerX96",
+        "type": "uint160",
+        "internalType": "uint160"
+      },
+      {
+        "name": "sqrtPriceUpperX96",
+        "type": "uint160",
+        "internalType": "uint160"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "ProposalClosed",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "ProposalExpired",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "ProposalNotExpired",
     "inputs": [
       {
         "name": "proposalId",
@@ -2203,6 +2430,103 @@
     "inputs": [
       {
         "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "RedeemFeeTooHigh",
+    "inputs": [
+      {
+        "name": "feeIdrx",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "maximumFeeIdrx",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "RedeemRequestAlreadyProcessed",
+    "inputs": [
+      {
+        "name": "requestId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "RedeemRequestNotExpired",
+    "inputs": [
+      {
+        "name": "requestId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "RedeemRequestNotFound",
+    "inputs": [
+      {
+        "name": "requestId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "RedeemThresholdNotMet",
+    "inputs": [
+      {
+        "name": "requestId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "current",
+        "type": "uint8",
+        "internalType": "uint8"
+      },
+      {
+        "name": "required",
+        "type": "uint8",
+        "internalType": "uint8"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "SafeCastOverflowedUintDowncast",
+    "inputs": [
+      {
+        "name": "bits",
+        "type": "uint8",
+        "internalType": "uint8"
+      },
+      {
+        "name": "value",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "SafeCastOverflowedUintToInt",
+    "inputs": [
+      {
+        "name": "value",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -2229,9 +2553,20 @@
         "internalType": "uint256"
       },
       {
-        "name": "minOut",
+        "name": "minimumAmountOut",
         "type": "uint256",
         "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "StockMetadataMismatch",
+    "inputs": [
+      {
+        "name": "ticker",
+        "type": "string",
+        "internalType": "string"
       }
     ]
   },
@@ -2280,33 +2615,6 @@
         "name": "slot",
         "type": "bytes32",
         "internalType": "bytes32"
-      }
-    ]
-  },
-  {
-    "type": "error",
-    "name": "V4NotConfigured",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "V4PoolExists",
-    "inputs": [
-      {
-        "name": "ticker",
-        "type": "string",
-        "internalType": "string"
-      }
-    ]
-  },
-  {
-    "type": "error",
-    "name": "V4PoolNotFound",
-    "inputs": [
-      {
-        "name": "ticker",
-        "type": "string",
-        "internalType": "string"
       }
     ]
   }

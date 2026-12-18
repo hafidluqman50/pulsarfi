@@ -1,218 +1,180 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-	type Address,
-	BaseError,
-	ContractFunctionRevertedError,
-	parseEventLogs,
-} from "viem";
-import { usePublicClient, useWriteContract } from "wagmi";
-import { IDRX_ABI } from "@/lib/abi/idrx_abi";
-import { PULSAR_PROTOCOL_ABI } from "@/lib/abi/pulsar_protocol_abi";
-import { PULSAR_STOCK_ABI } from "@/lib/abi/pulsar_stock_abi";
-import { useEnsureAppChain } from "@/lib/useEnsureAppChain";
-import { appChainId } from "@/lib/wagmi";
-import { buildAttestationHash } from "@/http/custodian/contractHooks";
-import { recordRedeemRequest } from "./redeemApi";
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type Address, BaseError, ContractFunctionRevertedError, parseEventLogs, type PublicClient } from 'viem';
+import { usePublicClient, useWriteContract } from 'wagmi';
+import { IDRX_ABI } from '@/lib/abi/idrx_abi';
+import { PULSAR_PROTOCOL_ABI } from '@/lib/abi/pulsar_protocol_abi';
+import { PULSAR_STOCK_ABI } from '@/lib/abi/pulsar_stock_abi';
+import { useEnsureAppChain } from '@/lib/useEnsureAppChain';
+import { appChainId } from '@/lib/wagmi';
+import { buildAttestationHash } from '@/http/custodian/contractHooks';
+import { recordRedeemRequest } from './redeemApi';
 
 export interface RequestRedeemInput {
-	ticker: string;
-	tokenAmount: bigint;
-	walletAddress: Address;
-	stockContractAddress: Address;
+    ticker: string;
+    tokenAmount: bigint;
+    walletAddress: Address;
+    stockContractAddress: Address;
 }
 
+const BASIS_POINTS = BigInt(10_000);
+const FEE_MARGIN_PERCENT = BigInt(102);
+
 function shortAddress(address: string): string {
-	return `${address.slice(0, 6)}...${address.slice(-4)}`;
+    return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
 
 function formatRedeemError(error: unknown): string {
-	if (!(error instanceof BaseError)) {
-		return error instanceof Error ? error.message : "Redeem failed";
-	}
+    if (!(error instanceof BaseError)) {
+        return error instanceof Error ? error.message : 'Redeem failed';
+    }
 
-	const revertError = error.walk(
-		(cause) => cause instanceof ContractFunctionRevertedError,
-	);
-	if (revertError instanceof ContractFunctionRevertedError) {
-		const name = revertError.data?.errorName;
-		const args = revertError.data?.args ?? [];
+    const revertError = error.walk((cause) => cause instanceof ContractFunctionRevertedError);
+    if (revertError instanceof ContractFunctionRevertedError) {
+        const errorName = revertError.data?.errorName;
+        const errorArguments = revertError.data?.args ?? [];
 
-		if (name === "KYCRequired") {
-			return `Wallet ${shortAddress(String(args[0] ?? ""))} is not KYC verified. Contact the custodian to get verified.`;
-		}
-		if (name === "StockNotFound")
-			return `Token ${String(args[0] ?? "")} not found in protocol.`;
-	}
+        if (errorName === 'KYCRequired') {
+            return `Wallet ${shortAddress(String(errorArguments[0] ?? ''))} is not KYC verified. Contact the custodian to get verified.`;
+        }
 
-	if (error.shortMessage.includes("User rejected"))
-		return "Transaction rejected by user.";
-	if (error.shortMessage.includes("insufficient allowance"))
-		return "Insufficient token allowance.";
-	if (error.shortMessage.includes("insufficient funds"))
-		return "Insufficient balance for gas.";
+        if (errorName === 'StockNotFound') {
+            return `Token ${String(errorArguments[0] ?? '')} not found in protocol.`;
+        }
 
-	return error.shortMessage;
+        if (errorName === 'RedeemFeeTooHigh') {
+            return 'The redeem fee moved above your limit. Please try again.';
+        }
+    }
+
+    if (error.shortMessage.includes('User rejected')) {
+        return 'Transaction rejected by user.';
+    }
+
+    if (error.shortMessage.includes('insufficient allowance')) {
+        return 'Insufficient token allowance.';
+    }
+
+    if (error.shortMessage.includes('insufficient funds')) {
+        return 'Insufficient balance for gas.';
+    }
+
+    return error.shortMessage;
 }
 
-export function useRequestRedeem() {
-	const publicClient = usePublicClient();
-	const queryClient = useQueryClient();
-	const { writeContractAsync } = useWriteContract();
-	const ensureAppChain = useEnsureAppChain();
-	const protocolAddress = process.env.NEXT_PUBLIC_PULSAR_PROTOCOL_ADDRESS as
-		| Address
-		| undefined;
-	const idrxAddress = process.env.NEXT_PUBLIC_IDRX_ADDRESS as
-		| Address
-		| undefined;
+async function quoteMaximumFeeIdrx(publicClient: PublicClient, protocolAddress: Address, input: RequestRedeemInput): Promise<bigint> {
+    const feeBasisPoints = await publicClient.readContract({
+        address: protocolAddress,
+        abi: PULSAR_PROTOCOL_ABI,
+        functionName: 'redeemFeeBasisPoints',
+    });
 
-	return useMutation({
-		mutationFn: async (input: RequestRedeemInput) => {
-			if (!publicClient) throw new Error("Public client not ready");
-			if (!protocolAddress) throw new Error("Protocol unavailable");
+    if (feeBasisPoints === BigInt(0)) {
+        return BigInt(0);
+    }
 
-			await ensureAppChain();
+    const idrxValue = await publicClient.readContract({
+        address: protocolAddress,
+        abi: PULSAR_PROTOCOL_ABI,
+        functionName: 'quoteStockToIdrx',
+        args: [input.ticker, input.tokenAmount],
+    });
+    const quotedFeeIdrx = idrxValue * feeBasisPoints / BASIS_POINTS;
 
-			// 1. Approve stock token allowance
-			try {
-				const stockAllowance = (await publicClient.readContract({
-					address: input.stockContractAddress,
-					abi: PULSAR_STOCK_ABI,
-					functionName: "allowance",
-					args: [input.walletAddress, protocolAddress],
-				})) as bigint;
-
-				if (stockAllowance < input.tokenAmount) {
-					const { request: approveReq } = await publicClient.simulateContract({
-						address: input.stockContractAddress,
-						abi: PULSAR_STOCK_ABI,
-						functionName: "approve",
-						args: [protocolAddress, input.tokenAmount],
-						account: input.walletAddress,
-					});
-					const approveHash = await writeContractAsync({
-						...approveReq,
-						chainId: appChainId,
-					});
-					await publicClient.waitForTransactionReceipt({ hash: approveHash });
-				}
-			} catch (error) {
-				throw new Error(formatRedeemError(error));
-			}
-
-			// 2. Approve IDRX for fee — only if redeemFeeBps > 0
-			if (idrxAddress) {
-				try {
-					const feeBps = (await publicClient.readContract({
-						address: protocolAddress,
-						abi: PULSAR_PROTOCOL_ABI,
-						functionName: "redeemFeeBps",
-					})) as bigint;
-
-					if (feeBps > BigInt(0)) {
-						// Quote the stock's IDRX value from the V4 pool spot price — the
-						// same math the contract uses to compute the on-chain redeem fee.
-						const idrxValue = (await publicClient.readContract({
-							address: protocolAddress,
-							abi: PULSAR_PROTOCOL_ABI,
-							functionName: "quoteStockToIdrx",
-							args: [input.ticker, input.tokenAmount],
-						})) as bigint;
-						const feeIdrx = (idrxValue * feeBps) / BigInt(10_000);
-						// Approve with a 2% buffer so a spot-price move between this quote
-						// and execution can't underfund the fee. The contract pulls only
-						// its exact on-chain fee, so over-approval is harmless.
-						const feeAllowanceTarget = (feeIdrx * BigInt(102)) / BigInt(100);
-
-						const idrxAllowance = (await publicClient.readContract({
-							address: idrxAddress,
-							abi: IDRX_ABI,
-							functionName: "allowance",
-							args: [input.walletAddress, protocolAddress],
-						})) as bigint;
-
-						if (feeIdrx > BigInt(0) && idrxAllowance < feeAllowanceTarget) {
-							const { request: idrxApproveReq } =
-								await publicClient.simulateContract({
-									address: idrxAddress,
-									abi: IDRX_ABI,
-									functionName: "approve",
-									args: [protocolAddress, feeAllowanceTarget],
-									account: input.walletAddress,
-								});
-							const idrxApproveHash = await writeContractAsync({
-								...idrxApproveReq,
-								chainId: appChainId,
-							});
-							await publicClient.waitForTransactionReceipt({
-								hash: idrxApproveHash,
-							});
-						}
-					}
-				} catch (error) {
-					throw new Error(formatRedeemError(error));
-				}
-			}
-
-			// 3. Simulate + call requestRedeem — allowances are set, catches KYCRequired cleanly
-			let txHash: Address;
-			try {
-				const { request } = await publicClient.simulateContract({
-					address: protocolAddress,
-					abi: PULSAR_PROTOCOL_ABI,
-					functionName: "requestRedeem",
-					args: [input.ticker, input.tokenAmount],
-					account: input.walletAddress,
-				});
-				txHash = await writeContractAsync({ ...request, chainId: appChainId });
-			} catch (error) {
-				throw new Error(formatRedeemError(error));
-			}
-
-			// 4. Wait for receipt + parse event
-			const receipt = await publicClient.waitForTransactionReceipt({
-				hash: txHash,
-			});
-			const logs = parseEventLogs({
-				abi: PULSAR_PROTOCOL_ABI,
-				eventName: "RedeemRequested",
-				logs: receipt.logs,
-			});
-
-			const event = logs[0]?.args as
-				| {
-						requestId?: bigint;
-						user?: Address;
-						ticker?: string;
-						tokenAmount?: bigint;
-						feeIdrx?: bigint;
-				  }
-				| undefined;
-
-			if (event?.requestId === undefined)
-				throw new Error("RedeemRequested event not found");
-
-			// 5. Record to backend
-			const tokenAmountFinal = event?.tokenAmount ?? input.tokenAmount;
-			const feeIdrxFinal = event?.feeIdrx ?? BigInt(0);
-			const quantity = (tokenAmountFinal / BigInt(10 ** 18)).toString();
-			const attestationHash = buildAttestationHash(input.ticker, quantity, feeIdrxFinal);
-
-			await recordRedeemRequest({
-				on_chain_id: Number(event?.requestId ?? 0),
-				ticker: input.ticker,
-				token_amount: tokenAmountFinal.toString(),
-				fee_idrx: feeIdrxFinal.toString(),
-				user_address: input.walletAddress,
-				attestation_hash: attestationHash,
-				tx_hash: txHash,
-				block_number: Number(receipt.blockNumber),
-			});
-
-			return txHash;
-		},
-		onSuccess: async () => {
-			await queryClient.invalidateQueries({ queryKey: ["market-stocks"] });
-		},
-	});
+    return quotedFeeIdrx * FEE_MARGIN_PERCENT / BigInt(100);
 }
+
+function useRequestRedeem() {
+    const publicClient = usePublicClient();
+    const queryClient = useQueryClient();
+    const { writeContractAsync } = useWriteContract();
+    const ensureAppChain = useEnsureAppChain();
+    const protocolAddress = process.env.NEXT_PUBLIC_PULSAR_PROTOCOL_ADDRESS as Address | undefined;
+    const idrxAddress = process.env.NEXT_PUBLIC_IDRX_ADDRESS as Address | undefined;
+
+    async function approveIfNeeded(tokenAddress: Address, tokenAbi: typeof IDRX_ABI | typeof PULSAR_STOCK_ABI, owner: Address, spender: Address, amount: bigint) {
+        if (!publicClient || amount === BigInt(0)) {
+            return;
+        }
+
+        const allowance = await publicClient.readContract({
+            address: tokenAddress,
+            abi: tokenAbi,
+            functionName: 'allowance',
+            args: [owner, spender],
+        }) as bigint;
+
+        if (allowance >= amount) {
+            return;
+        }
+
+        const { request: approveRequest } = await publicClient.simulateContract({
+            address: tokenAddress,
+            abi: tokenAbi,
+            functionName: 'approve',
+            args: [spender, amount],
+            account: owner,
+        });
+        const approveHash = await writeContractAsync({ ...approveRequest, chainId: appChainId });
+        await publicClient.waitForTransactionReceipt({ hash: approveHash });
+    }
+
+    return useMutation({
+        mutationFn: async (input: RequestRedeemInput) => {
+            if (!publicClient) {
+                throw new Error('Public client not ready');
+            }
+
+            if (!protocolAddress || !idrxAddress) {
+                throw new Error('Protocol unavailable');
+            }
+
+            await ensureAppChain();
+
+            let transactionHash: Address;
+            try {
+                await approveIfNeeded(input.stockContractAddress, PULSAR_STOCK_ABI, input.walletAddress, protocolAddress, input.tokenAmount);
+
+                const maximumFeeIdrx = await quoteMaximumFeeIdrx(publicClient, protocolAddress, input);
+                await approveIfNeeded(idrxAddress, IDRX_ABI, input.walletAddress, protocolAddress, maximumFeeIdrx);
+
+                const { request } = await publicClient.simulateContract({
+                    address: protocolAddress,
+                    abi: PULSAR_PROTOCOL_ABI,
+                    functionName: 'requestRedeem',
+                    args: [input.ticker, input.tokenAmount, maximumFeeIdrx],
+                    account: input.walletAddress,
+                });
+                transactionHash = await writeContractAsync({ ...request, chainId: appChainId });
+            } catch (error) {
+                throw new Error(formatRedeemError(error));
+            }
+
+            const receipt = await publicClient.waitForTransactionReceipt({ hash: transactionHash });
+            const redeemLogs = parseEventLogs({ abi: PULSAR_PROTOCOL_ABI, eventName: 'RedeemRequested', logs: receipt.logs });
+            const redeemRequested = redeemLogs[0]?.args;
+            if (!redeemRequested) {
+                throw new Error('RedeemRequested event not found');
+            }
+
+            const quantity = (redeemRequested.tokenAmount / BigInt(10 ** 18)).toString();
+
+            await recordRedeemRequest({
+                on_chain_id: Number(redeemRequested.requestId),
+                ticker: input.ticker,
+                token_amount: redeemRequested.tokenAmount.toString(),
+                fee_idrx: redeemRequested.feeIdrx.toString(),
+                user_address: input.walletAddress,
+                attestation_hash: buildAttestationHash(input.ticker, quantity, redeemRequested.feeIdrx),
+                tx_hash: transactionHash,
+                block_number: Number(receipt.blockNumber),
+            });
+
+            return transactionHash;
+        },
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ['market-stocks'] });
+        },
+    });
+}
+
+export { useRequestRedeem };

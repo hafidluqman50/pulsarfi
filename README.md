@@ -99,6 +99,34 @@ Quasar (supervisor) talks to the user and routes work to Nova (analysis, charts,
 
 Trades are self-custodial: the user arms a `Task` on `AgentTaskManager` first. The contract enforces the guardrails on-chain — total budget, per-trade cap, and cooldown — and the agent can only ever submit within them. Nothing is delegated custody.
 
+## Deployed contracts (Arbitrum Sepolia)
+
+Deployed on 2026-12-18 from block `338632448`. Full list and notes: [Contracts & Faucet](https://pulsarfi-docs.vercel.app/docs/contracts-faucet).
+
+| Contract | Address |
+|---|---|
+| PulsarProtocol proxy | `0xf5633871aB5b3e10F28D485c0a859824e2A52E34` |
+| PulsarProtocol implementation | `0xB259e1e0d416d2A9869eeFfCF1160208e3A1148A` |
+| PulsarProtocolOps | `0x24A689bf6316316D4F579244ec125922Ac7fdf52` |
+| PulsarSwapHook | `0xE9E9d44ec8de186A15867827219E0959554e68Ec` |
+| AgentTaskManager | `0x5Ad9BbeB4Bb4eeE611875F68467cF19189F70558` |
+| TimelockController (24 h) | `0xb77dE6633C51CeC1B70349BE1D0cF218b32D4432` |
+| Admin Safe (2-of-3) | `0x8Ce857C4F0a645A14075Fc9983d5E66773a3Ed6F` |
+| Treasury Safe (2-of-3) | `0xaFA1642844103C79864C50823C691d998b7218AF` |
+| Uniswap V4 PoolManager (Uniswap) | `0xFB3e0C6F74eB1a21CC1Da29aeC80D2Dfe6C9a317` |
+| IDRX mock | `0x03b53A71C5517907006EAb512A31C1eD5a56Ae64` |
+
+| Token | Address |
+|---|---|
+| BUMIP | `0x47c3c8985B4C8212591f3ba1997650cfe111ADf3` |
+| ENRGP | `0x65977F7De6b97dA14946deDF735e851BcE0Dfb48` |
+| BBRIP | `0x0012Ba0e461C52b8505BF76A2f4ca7C51BfeDCA6` |
+| BRPTP | `0x098969aE72F8F3c0D7A488de88151D74Be372Ba3` |
+| PTROP | `0x8D218bd670743C204B740ebbd4217552427B942b` |
+| BMRIP | `0xc9F4aB5f80159D57c1Ad34642d8D91FE1B7649FE` |
+| BBCAP | `0x95D4D8cb464685414D38eBedFc37213905Fc05D6` |
+| BDMNP | `0x55cde094AF34cc1d0505993E0A4283dd789BDDC7` |
+
 ## Stack
 
 | Layer | Technology |

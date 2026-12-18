@@ -4,12 +4,10 @@ pragma solidity ^0.8.25;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
-/// @notice Public testnet faucet for mock IDRX on Arbitrum Sepolia.
-///         Anyone can call drip() once per 24 hours to receive DRIP_AMOUNT IDRX.
 contract IDRXFaucet is Ownable {
     IERC20 public immutable idrx;
 
-    uint256 public constant DRIP_AMOUNT = 10_000_000; // 100,000 IDRX (2 decimals)
+    uint256 public constant DRIP_AMOUNT = 10_000_000;
     uint256 public constant COOLDOWN    = 1 days;
 
     mapping(address => uint256) public lastDrip;

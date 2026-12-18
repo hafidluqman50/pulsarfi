@@ -1,0 +1,34 @@
+{
+  "name": "pulsarfi-promo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PulsarFi promo video (Remotion). See docs/plans/promo-video-remotion.md",
+  "scripts": {
+    "studio": "remotion studio",
+    "audio": "python3 scripts/make_audio.py",
+    "render:vertical": "remotion render PromoVertical out/pulsarfi-promo-9x16.mp4",
+    "render:landscape": "remotion render PromoLandscape out/pulsarfi-promo-16x9.mp4",
+    "master": "bash scripts/master.sh out/pulsarfi-promo-9x16.mp4 out/pulsarfi-promo-16x9.mp4",
+    "render": "npm run render:vertical && npm run render:landscape && npm run master",
+    "audio:problem": "python3 scripts/make_audio.py --video problem",
+    "render:problem:vertical": "remotion render ProblemVertical out/pulsarfi-problem-9x16.mp4 --gl=angle",
+    "render:problem:landscape": "remotion render ProblemLandscape out/pulsarfi-problem-16x9.mp4 --gl=angle",
+    "master:problem": "bash scripts/master.sh out/pulsarfi-problem-9x16.mp4 out/pulsarfi-problem-16x9.mp4",
+    "render:problem": "npm run render:problem:vertical && npm run render:problem:landscape && npm run master:problem"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@remotion/cli": "4.0.548",
+    "@remotion/fonts": "4.0.548",
+    "@remotion/three": "^4.0.548",
+    "@types/three": "^0.160.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "remotion": "4.0.548",
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "typescript": "^5"
+  }
+}

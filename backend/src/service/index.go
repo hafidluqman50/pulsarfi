@@ -31,6 +31,8 @@ type Registry struct {
 	Stream                 *external.StreamService
 	Price                  *external.PriceService
 	TransferIndexer        *indexersvc.TransferIndexerService
+	TimelockIndexer        *indexersvc.TimelockIndexerService
+	PublicGovernance       *publicsvc.GovernanceService
 	AgentChat              *chat.ChatService
 	AgentTask              *task.TaskService
 	AgentTaskScheduler     *task.TaskScheduler
@@ -43,6 +45,7 @@ type Config struct {
 	EmailService          *external.EmailService
 	StorageService        *external.StorageService
 	TransferIndexerConfig indexersvc.TransferIndexerConfig
+	TimelockIndexerConfig indexersvc.TimelockIndexerConfig
 }
 
 func NewRegistry(cfg Config) *Registry {
@@ -66,6 +69,11 @@ func NewRegistry(cfg Config) *Registry {
 		log.Printf("chainverify disabled: %v (redeem/swap/transfer recording will reject writes)", err)
 	} else {
 		chainVerifier = v
+	}
+
+	timelockIndexer, err := indexersvc.NewTimelockIndexerService(cfg.Repos.TimelockOperation, cfg.Repos.TransferCheckpoint, cfg.TimelockIndexerConfig)
+	if err != nil {
+		log.Printf("timelock indexer disabled: %v", err)
 	}
 
 	var redeemVerifier publicsvc.RedeemVerifier
@@ -139,6 +147,8 @@ func NewRegistry(cfg Config) *Registry {
 			Price:  price,
 			Config: cfg.TransferIndexerConfig,
 		},
+		TimelockIndexer:    timelockIndexer,
+		PublicGovernance:   &publicsvc.GovernanceService{Operations: cfg.Repos.TimelockOperation},
 		AgentChat:          agentChatSvc,
 		AgentTask:          agentTaskSvc,
 		AgentTaskScheduler: agentTaskScheduler,

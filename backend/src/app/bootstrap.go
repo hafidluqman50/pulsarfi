@@ -90,6 +90,7 @@ func buildHandler() (*gin.Engine, func(), error) {
 		EmailService:          emailSvc,
 		StorageService:        storageSvc,
 		TransferIndexerConfig: transferIndexerConfig(),
+		TimelockIndexerConfig: timelockIndexerConfig(),
 	})
 
 	authhandler.Configure(svcs.Auth)
@@ -109,6 +110,9 @@ func buildHandler() (*gin.Engine, func(), error) {
 	if transferIndexerEnabled() {
 		go svcs.TransferIndexer.Run(indexerCtx)
 	}
+	if timelockIndexerEnabled() && svcs.TimelockIndexer != nil {
+		svcs.TimelockIndexer.Start(indexerCtx)
+	}
 	if svcs.AgentTask != nil {
 		go svcs.AgentTask.RunSubTaskRetry(indexerCtx)
 	}
@@ -123,6 +127,22 @@ func buildHandler() (*gin.Engine, func(), error) {
 func transferIndexerEnabled() bool {
 	value := strings.ToLower(config.GetEnv("TRANSFER_INDEXER_ENABLED"))
 	return value == "1" || value == "true" || value == "yes"
+}
+
+func timelockIndexerEnabled() bool {
+	value := strings.ToLower(config.GetEnv("TIMELOCK_INDEXER_ENABLED"))
+	return value == "1" || value == "true" || value == "yes"
+}
+
+func timelockIndexerConfig() indexersvc.TimelockIndexerConfig {
+	return indexersvc.TimelockIndexerConfig{
+		RPCURL:          config.GetEnv("ALCHEMY_RPC_URL"),
+		TimelockAddress: config.GetEnv("TIMELOCK_ADDRESS"),
+		StartBlock:      envInt64("TIMELOCK_INDEXER_START_BLOCK"),
+		PollInterval:    envSeconds("TIMELOCK_INDEXER_INTERVAL_SECONDS"),
+		BatchSize:       envInt64("TIMELOCK_INDEXER_BATCH_SIZE"),
+		Confirmations:   envInt64("TIMELOCK_INDEXER_CONFIRMATIONS"),
+	}
 }
 
 func transferIndexerConfig() indexersvc.TransferIndexerConfig {

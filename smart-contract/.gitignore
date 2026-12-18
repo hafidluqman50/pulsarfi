@@ -26,6 +26,12 @@ node_modules/
 .DS_Store
 Thumbs.db
 
+# Audit tooling
+.solidity-auditor/
+
 .env.safe
 .env.backup.*
 .env.new
+
+# Re-mint snapshot (generated per run)
+script/remint-snapshot.json

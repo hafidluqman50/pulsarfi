@@ -21,23 +21,43 @@ stay aligned with `smart-contract/.env` and `frontend/.env.local`.
   <tbody>
     <tr>
       <td>PulsarProtocol proxy</td>
-      <td><code>0x204488318C0E75978B3c851382Aa83f3065a8f5A</code></td>
+      <td><code>0xf5633871aB5b3e10F28D485c0a859824e2A52E34</code></td>
       <td>Main entry point for mint, redeem, swap, and KYC.</td>
     </tr>
     <tr>
       <td>PulsarProtocol implementation</td>
-      <td><code>0x529Cf96BD1Ea34C8B9fA931aBbaD70812A4ea10e</code></td>
-      <td>V4-native UUPS implementation.</td>
+      <td><code>0xB259e1e0d416d2A9869eeFfCF1160208e3A1148A</code></td>
+      <td>UUPS implementation behind the proxy.</td>
     </tr>
     <tr>
       <td>PulsarProtocolOps</td>
-      <td><code>0xF6C640e11D6507bfEa8B1E15972790ba74b0Fef4</code></td>
-      <td>Delegatecall target for ~20 relocated functions — not a proxy, never called standalone with real effect. See <a href="/docs/protocol-design#the-ops-split">the ops split</a>.</td>
+      <td><code>0x24A689bf6316316D4F579244ec125922Ac7fdf52</code></td>
+      <td>Delegatecall target for 22 relocated functions — not a proxy, never called standalone with real effect. See <a href="/docs/protocol-design#the-ops-split">the ops split</a>.</td>
     </tr>
     <tr>
       <td>PulsarSwapHook</td>
-      <td><code>0x793bAC5e3CE0e42E719883b1C7038a8743dc00Cc</code></td>
-      <td>Enforces the protocol swap fee at the V4 pool level. Immutable by design.</td>
+      <td><code>0xE9E9d44ec8de186A15867827219E0959554e68Ec</code></td>
+      <td>Charges the protocol swap fee at the V4 pool level, blocks donations, locks a pool after an emergency withdraw. Immutable by design.</td>
+    </tr>
+    <tr>
+      <td>AgentTaskManager</td>
+      <td><code>0x5Ad9BbeB4Bb4eeE611875F68467cF19189F70558</code></td>
+      <td>Holds agent tasks and the owner-signed trade permissions.</td>
+    </tr>
+    <tr>
+      <td>TimelockController</td>
+      <td><code>0xb77dE6633C51CeC1B70349BE1D0cF218b32D4432</code></td>
+      <td>Holds the protocol admin role; major changes wait 24 hours.</td>
+    </tr>
+    <tr>
+      <td>Admin Safe (2-of-3)</td>
+      <td><code>0x8Ce857C4F0a645A14075Fc9983d5E66773a3Ed6F</code></td>
+      <td>Proposes timelock operations; holds <code>GUARDIAN_ROLE</code>.</td>
+    </tr>
+    <tr>
+      <td>Treasury Safe (2-of-3)</td>
+      <td><code>0xaFA1642844103C79864C50823C691d998b7218AF</code></td>
+      <td>Receives the treasury share of fees.</td>
     </tr>
     <tr>
       <td>Uniswap V4 PoolManager</td>
@@ -54,23 +74,25 @@ stay aligned with `smart-contract/.env` and `frontend/.env.local`.
       <td><code>0x286954bE9b8a2B52f2A61432Fa448C5287e4dDEA</code></td>
       <td>Testnet IDRX faucet.</td>
     </tr>
-    <tr>
-      <td>UniswapV2Factory</td>
-      <td><code>0x4254378E95dBD9816a1a18428A81B4E1fBe5C296</code></td>
-      <td>Legacy — no longer part of the live swap/mint path. Kept only for the one-time <code>migrateV2ToV4</code> runbook step on tickers with V2 history (BUMIP, ENRGP).</td>
-    </tr>
-    <tr>
-      <td>UniswapV2Router02</td>
-      <td><code>0xFEf655B2A0742134242711b80899d0b543A74223</code></td>
-      <td>Legacy — same as above.</td>
-    </tr>
-    <tr>
-      <td>WETH</td>
-      <td><code>0x980B62Da83eFf3D4576C647993b0c1D7faf17c73</code></td>
-      <td>External Arbitrum Sepolia dependency (V2-only).</td>
-    </tr>
   </tbody>
 </table>
+
+Deployed on 2026-12-18 from block `338632448`. Addresses are the same on every chain where the deploy script runs (CREATE2).
+
+## PulsarStock tokens
+
+Re-minted on 2026-12-18 at the Yahoo IDX price of that day. Each token is paired with IDRX in its own Uniswap V4 pool.
+
+| Token | IDX ticker | Address |
+| --- | --- | --- |
+| BUMIP | BUMI | `0x47c3c8985B4C8212591f3ba1997650cfe111ADf3` |
+| ENRGP | ENRG | `0x65977F7De6b97dA14946deDF735e851BcE0Dfb48` |
+| BBRIP | BBRI | `0x0012Ba0e461C52b8505BF76A2f4ca7C51BfeDCA6` |
+| BRPTP | BRPT | `0x098969aE72F8F3c0D7A488de88151D74Be372Ba3` |
+| PTROP | PTRO | `0x8D218bd670743C204B740ebbd4217552427B942b` |
+| BMRIP | BMRI | `0xc9F4aB5f80159D57c1Ad34642d8D91FE1B7649FE` |
+| BBCAP | BBCA | `0x95D4D8cb464685414D38eBedFc37213905Fc05D6` |
+| BDMNP | BDMN | `0x55cde094AF34cc1d0505993E0A4283dd789BDDC7` |
 
 ## IDRX faucet
 
@@ -96,11 +118,23 @@ cast send 0x286954bE9b8a2B52f2A61432Fa448C5287e4dDEA "drip()" \
 The frontend expects public contract addresses through environment variables:
 
 ```text
-NEXT_PUBLIC_PULSAR_PROTOCOL_ADDRESS=0x204488318C0E75978B3c851382Aa83f3065a8f5A
+NEXT_PUBLIC_PULSAR_PROTOCOL_ADDRESS=0xf5633871aB5b3e10F28D485c0a859824e2A52E34
+NEXT_PUBLIC_AGENT_TASK_MANAGER_ADDRESS=0x5Ad9BbeB4Bb4eeE611875F68467cF19189F70558
 NEXT_PUBLIC_IDRX_ADDRESS=0x03b53A71C5517907006EAb512A31C1eD5a56Ae64
 NEXT_PUBLIC_RPC_URL=...
 NEXT_PUBLIC_BACKEND_URL=...
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=...
+```
+
+## Backend environment mapping
+
+```text
+PULSAR_PROTOCOL=0xf5633871aB5b3e10F28D485c0a859824e2A52E34
+PULSAR_SWAP_HOOK=0xE9E9d44ec8de186A15867827219E0959554e68Ec
+AGENT_TASK_MANAGER_ADDRESS=0x5Ad9BbeB4Bb4eeE611875F68467cF19189F70558
+TIMELOCK_ADDRESS=0xb77dE6633C51CeC1B70349BE1D0cF218b32D4432
+TIMELOCK_INDEXER_START_BLOCK=338632448
+IDRX_ADDRESS=0x03b53A71C5517907006EAb512A31C1eD5a56Ae64
 ```
 
 ## Smart contract environment mapping
@@ -108,17 +142,12 @@ NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=...
 The smart contract scripts use:
 
 ```text
-PULSAR_PROTOCOL_PROXY=0x204488318C0E75978B3c851382Aa83f3065a8f5A
-PULSAR_PROTOCOL_IMPL=0x529Cf96BD1Ea34C8B9fA931aBbaD70812A4ea10e
-PULSAR_PROTOCOL_OPS=0xF6C640e11D6507bfEa8B1E15972790ba74b0Fef4
+PULSAR_PROTOCOL_PROXY=0xf5633871aB5b3e10F28D485c0a859824e2A52E34
+POOL_MANAGER=0xFB3e0C6F74eB1a21CC1Da29aeC80D2Dfe6C9a317
 IDRX=0x03b53A71C5517907006EAb512A31C1eD5a56Ae64
-UNISWAP_V2_FACTORY=0x4254378E95dBD9816a1a18428A81B4E1fBe5C296
-UNISWAP_V2_ROUTER=0xFEf655B2A0742134242711b80899d0b543A74223
-WETH=0x980B62Da83eFf3D4576C647993b0c1D7faf17c73
 ```
 
-`UNISWAP_V2_FACTORY`/`UNISWAP_V2_ROUTER`/`WETH` are legacy — only relevant if
-you're re-running `migrateV2ToV4` against a ticker that still has V2 history.
+The Uniswap V2 path and `migrateV2ToV4` were removed in this deployment.
 
 ## Verification checklist
 
@@ -128,6 +157,9 @@ Before a demo or review session, verify:
 - `PulsarProtocol.swapHook()` equals the deployed PulsarSwapHook.
 - `PulsarProtocol.opsContract()` equals the deployed PulsarProtocolOps — every delegated function (`approveMint`, `distributeFees`, etc.) reverts with `OpsNotConfigured` otherwise.
 - `PulsarProtocol.idrx()` equals the mock IDRX token.
+- `PulsarProtocol.hasRole(DEFAULT_ADMIN_ROLE, timelock)` is true and the deployer holds no admin role.
+- `PulsarProtocol.hasRole(GUARDIAN_ROLE, adminSafe)` is true.
+- `TimelockController.getMinDelay()` returns `86400`.
 - `PulsarProtocol.isV4Migrated(ticker)` is `true` for every listed ticker.
 - The frontend env points to the same protocol and IDRX addresses.
 - The faucet has enough IDRX balance.

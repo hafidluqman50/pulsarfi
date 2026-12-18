@@ -47,9 +47,19 @@ type AgentTaskManagerSubTaskRecord struct {
 	PreviousDecisionHash [32]byte
 }
 
+// AgentTaskManagerTradePermissionTerms is an auto generated low-level Go binding around an user-defined struct.
+type AgentTaskManagerTradePermissionTerms struct {
+	Side              uint8
+	Ticker            string
+	TotalBudget       *big.Int
+	Duration          *big.Int
+	MaxAmountPerTrade *big.Int
+	CooldownInterval  *big.Int
+}
+
 // AgentTaskManagerMetaData contains all meta data concerning the AgentTaskManager contract.
 var AgentTaskManagerMetaData = &bind.MetaData{
-	ABI: "[{\"type\":\"constructor\",\"inputs\":[{\"name\":\"protocol_\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"admin\",\"type\":\"address\",\"internalType\":\"address\"}],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"AGENT_ROLE\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"DEFAULT_ADMIN_ROLE\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"cancelTask\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"createTask\",\"inputs\":[{\"name\":\"owner\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"isActionable\",\"type\":\"bool\",\"internalType\":\"bool\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"promptHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"outputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"executeTrade\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"subTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"token\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"ticker\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"side\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TradeSide\"},{\"name\":\"amount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"minimumOutputAmount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"reasoningHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"outputs\":[{\"name\":\"tradeId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"getRoleAdmin\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"outputs\":[{\"name\":\"\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"grantRole\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"account\",\"type\":\"address\",\"internalType\":\"address\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"grantTradePermission\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"totalBudget\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"duration\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"maxAmountPerTrade\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"cooldownInterval\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"grantTradePermission\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"totalBudget\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"duration\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"hasRole\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"account\",\"type\":\"address\",\"internalType\":\"address\"}],\"outputs\":[{\"name\":\"\",\"type\":\"bool\",\"internalType\":\"bool\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"idrx\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"address\",\"internalType\":\"contractIERC20\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"isActive\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"\",\"type\":\"bool\",\"internalType\":\"bool\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"markActionable\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"protocol\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"address\",\"internalType\":\"contractIPulsarProtocolForAgent\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"recordSubTasks\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"subTaskRecords\",\"type\":\"tuple[]\",\"internalType\":\"structAgentTaskManager.SubTaskRecord[]\",\"components\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"agent\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TaskAgent\"},{\"name\":\"stepName\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"status\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.SubTaskStatus\"},{\"name\":\"routingTarget\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"reasoningHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"outputHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"decisionHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"previousDecisionHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}]}],\"outputs\":[{\"name\":\"subTaskIds\",\"type\":\"uint256[]\",\"internalType\":\"uint256[]\"}],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"renounceRole\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"callerConfirmation\",\"type\":\"address\",\"internalType\":\"address\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"revokeRole\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"account\",\"type\":\"address\",\"internalType\":\"address\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"subTaskCount\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"subTaskIdsByTaskId\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"subTaskIds\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"subTaskIdsForTask\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"\",\"type\":\"uint256[]\",\"internalType\":\"uint256[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"subTasks\",\"inputs\":[{\"name\":\"subTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"agent\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TaskAgent\"},{\"name\":\"stepName\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"status\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.SubTaskStatus\"},{\"name\":\"routingTarget\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"reasoningHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"outputHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"decisionHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"previousDecisionHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"supportsInterface\",\"inputs\":[{\"name\":\"interfaceId\",\"type\":\"bytes4\",\"internalType\":\"bytes4\"}],\"outputs\":[{\"name\":\"\",\"type\":\"bool\",\"internalType\":\"bool\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"taskCount\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"tasks\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"owner\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"isActionable\",\"type\":\"bool\",\"internalType\":\"bool\"},{\"name\":\"status\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TaskStatus\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"promptHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"tradeCount\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"tradeIdsByTaskId\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"tradeIds\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"tradeIdsForTask\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"\",\"type\":\"uint256[]\",\"internalType\":\"uint256[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"tradePermissions\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"totalBudget\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"usedBudget\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"expiresAt\",\"type\":\"uint64\",\"internalType\":\"uint64\"},{\"name\":\"maxAmountPerTrade\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"cooldownInterval\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"lastExecutedAt\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"trades\",\"inputs\":[{\"name\":\"tradeId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"subTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"ticker\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"side\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TradeSide\"},{\"name\":\"amount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"receivedAmount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"reasoningHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"executedAt\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"event\",\"name\":\"RoleAdminChanged\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"indexed\":true,\"internalType\":\"bytes32\"},{\"name\":\"previousAdminRole\",\"type\":\"bytes32\",\"indexed\":true,\"internalType\":\"bytes32\"},{\"name\":\"newAdminRole\",\"type\":\"bytes32\",\"indexed\":true,\"internalType\":\"bytes32\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"RoleGranted\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"indexed\":true,\"internalType\":\"bytes32\"},{\"name\":\"account\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"},{\"name\":\"sender\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"RoleRevoked\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"indexed\":true,\"internalType\":\"bytes32\"},{\"name\":\"account\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"},{\"name\":\"sender\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"SubTaskRecorded\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"subTaskId\",\"type\":\"uint256\",\"indexed\":false,\"internalType\":\"uint256\"},{\"name\":\"agent\",\"type\":\"uint8\",\"indexed\":true,\"internalType\":\"enumAgentTaskManager.TaskAgent\"},{\"name\":\"stepName\",\"type\":\"string\",\"indexed\":false,\"internalType\":\"string\"},{\"name\":\"summary\",\"type\":\"string\",\"indexed\":false,\"internalType\":\"string\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"TaskCancelled\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"cancelledBy\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"TaskCreated\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"owner\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"},{\"name\":\"isActionable\",\"type\":\"bool\",\"indexed\":false,\"internalType\":\"bool\"},{\"name\":\"summary\",\"type\":\"string\",\"indexed\":false,\"internalType\":\"string\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"TradeExecuted\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"tradeId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"ticker\",\"type\":\"string\",\"indexed\":false,\"internalType\":\"string\"},{\"name\":\"side\",\"type\":\"uint8\",\"indexed\":false,\"internalType\":\"enumAgentTaskManager.TradeSide\"},{\"name\":\"amount\",\"type\":\"uint256\",\"indexed\":false,\"internalType\":\"uint256\"},{\"name\":\"summary\",\"type\":\"string\",\"indexed\":false,\"internalType\":\"string\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"TradePermissionGranted\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"totalBudget\",\"type\":\"uint256\",\"indexed\":false,\"internalType\":\"uint256\"},{\"name\":\"expiresAt\",\"type\":\"uint64\",\"indexed\":false,\"internalType\":\"uint64\"}],\"anonymous\":false},{\"type\":\"error\",\"name\":\"AccessControlBadConfirmation\",\"inputs\":[]},{\"type\":\"error\",\"name\":\"AccessControlUnauthorizedAccount\",\"inputs\":[{\"name\":\"account\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"neededRole\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}]},{\"type\":\"error\",\"name\":\"AllowanceExceeded\",\"inputs\":[{\"name\":\"amount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"allowance\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"BudgetExceeded\",\"inputs\":[{\"name\":\"amount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"remaining\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"CooldownActive\",\"inputs\":[{\"name\":\"currentTime\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"readyTime\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"MaxAmountPerTradeExceeded\",\"inputs\":[{\"name\":\"amount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"maxAmount\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"NoTradePermission\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"NotOwnerOrAgent\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"caller\",\"type\":\"address\",\"internalType\":\"address\"}]},{\"type\":\"error\",\"name\":\"ReentrancyGuardReentrantCall\",\"inputs\":[]},{\"type\":\"error\",\"name\":\"SafeERC20FailedOperation\",\"inputs\":[{\"name\":\"token\",\"type\":\"address\",\"internalType\":\"address\"}]},{\"type\":\"error\",\"name\":\"SubTaskNotFound\",\"inputs\":[{\"name\":\"subTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"SubTaskTaskMismatch\",\"inputs\":[{\"name\":\"subTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"expectedTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"TaskNotActionable\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"TaskNotActive\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"TaskNotFound\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"TradePermissionAlreadyGranted\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"TradePermissionExpired\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"expiresAt\",\"type\":\"uint64\",\"internalType\":\"uint64\"}]},{\"type\":\"error\",\"name\":\"ZeroAddress\",\"inputs\":[]}]",
+	ABI: "[{\"type\":\"constructor\",\"inputs\":[{\"name\":\"protocol_\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"admin_\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"guardian_\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"agent_\",\"type\":\"address\",\"internalType\":\"address\"}],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"AGENT_ROLE\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"DEFAULT_ADMIN_ROLE\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"GUARDIAN_ROLE\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"TRADE_PERMISSION_TYPEHASH\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"cancelTask\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"createTask\",\"inputs\":[{\"name\":\"owner\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"isActionable\",\"type\":\"bool\",\"internalType\":\"bool\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"promptHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"outputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"domainSeparator\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"eip712Domain\",\"inputs\":[],\"outputs\":[{\"name\":\"fields\",\"type\":\"bytes1\",\"internalType\":\"bytes1\"},{\"name\":\"name\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"version\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"chainId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"verifyingContract\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"salt\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"extensions\",\"type\":\"uint256[]\",\"internalType\":\"uint256[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"executeTrade\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"subTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"ticker\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"side\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TradeSide\"},{\"name\":\"amount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"minimumOutputAmount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"reasoningHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"outputs\":[{\"name\":\"tradeId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"getRoleAdmin\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"outputs\":[{\"name\":\"\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"grantRole\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"account\",\"type\":\"address\",\"internalType\":\"address\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"grantTradePermission\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"terms\",\"type\":\"tuple\",\"internalType\":\"structAgentTaskManager.TradePermissionTerms\",\"components\":[{\"name\":\"side\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TradeSide\"},{\"name\":\"ticker\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"totalBudget\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"duration\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"maxAmountPerTrade\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"cooldownInterval\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"name\":\"deadline\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"ownerSignature\",\"type\":\"bytes\",\"internalType\":\"bytes\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"hasRole\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"account\",\"type\":\"address\",\"internalType\":\"address\"}],\"outputs\":[{\"name\":\"\",\"type\":\"bool\",\"internalType\":\"bool\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"idrx\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"address\",\"internalType\":\"contractIERC20\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"isActive\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"\",\"type\":\"bool\",\"internalType\":\"bool\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"markActionable\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"nonces\",\"inputs\":[{\"name\":\"owner\",\"type\":\"address\",\"internalType\":\"address\"}],\"outputs\":[{\"name\":\"nonce\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"pause\",\"inputs\":[],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"paused\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"bool\",\"internalType\":\"bool\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"protocol\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"address\",\"internalType\":\"contractIPulsarProtocolForAgent\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"recordSubTasks\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"subTaskRecords\",\"type\":\"tuple[]\",\"internalType\":\"structAgentTaskManager.SubTaskRecord[]\",\"components\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"agent\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TaskAgent\"},{\"name\":\"stepName\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"status\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.SubTaskStatus\"},{\"name\":\"routingTarget\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"reasoningHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"outputHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"decisionHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"previousDecisionHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}]}],\"outputs\":[{\"name\":\"subTaskIds\",\"type\":\"uint256[]\",\"internalType\":\"uint256[]\"}],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"renounceRole\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"callerConfirmation\",\"type\":\"address\",\"internalType\":\"address\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"revokeAgent\",\"inputs\":[{\"name\":\"agent\",\"type\":\"address\",\"internalType\":\"address\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"revokeRole\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"account\",\"type\":\"address\",\"internalType\":\"address\"}],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"function\",\"name\":\"subTaskCount\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"subTaskIdsByTaskId\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"subTaskIds\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"subTaskIdsForTask\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"\",\"type\":\"uint256[]\",\"internalType\":\"uint256[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"subTasks\",\"inputs\":[{\"name\":\"subTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"agent\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TaskAgent\"},{\"name\":\"stepName\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"status\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.SubTaskStatus\"},{\"name\":\"routingTarget\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"reasoningHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"outputHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"decisionHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"previousDecisionHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"supportsInterface\",\"inputs\":[{\"name\":\"interfaceId\",\"type\":\"bytes4\",\"internalType\":\"bytes4\"}],\"outputs\":[{\"name\":\"\",\"type\":\"bool\",\"internalType\":\"bool\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"taskCount\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"tasks\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"owner\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"isActionable\",\"type\":\"bool\",\"internalType\":\"bool\"},{\"name\":\"status\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TaskStatus\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"promptHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"tradeCount\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"tradeIdsByTaskId\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"tradeIds\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"tradeIdsForTask\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"\",\"type\":\"uint256[]\",\"internalType\":\"uint256[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"tradePermissions\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"side\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TradeSide\"},{\"name\":\"tickerHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"totalBudget\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"usedBudget\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"expiresAt\",\"type\":\"uint64\",\"internalType\":\"uint64\"},{\"name\":\"maxAmountPerTrade\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"cooldownInterval\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"lastExecutedAt\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"trades\",\"inputs\":[{\"name\":\"tradeId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"outputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"subTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"ticker\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"side\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TradeSide\"},{\"name\":\"amount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"receivedAmount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"summary\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"reasoningHash\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"},{\"name\":\"executedAt\",\"type\":\"uint256\",\"internalType\":\"uint256\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"unpause\",\"inputs\":[],\"outputs\":[],\"stateMutability\":\"nonpayable\"},{\"type\":\"event\",\"name\":\"AgentRevoked\",\"inputs\":[{\"name\":\"agent\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"},{\"name\":\"guardian\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"EIP712DomainChanged\",\"inputs\":[],\"anonymous\":false},{\"type\":\"event\",\"name\":\"Paused\",\"inputs\":[{\"name\":\"account\",\"type\":\"address\",\"indexed\":false,\"internalType\":\"address\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"RoleAdminChanged\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"indexed\":true,\"internalType\":\"bytes32\"},{\"name\":\"previousAdminRole\",\"type\":\"bytes32\",\"indexed\":true,\"internalType\":\"bytes32\"},{\"name\":\"newAdminRole\",\"type\":\"bytes32\",\"indexed\":true,\"internalType\":\"bytes32\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"RoleGranted\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"indexed\":true,\"internalType\":\"bytes32\"},{\"name\":\"account\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"},{\"name\":\"sender\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"RoleRevoked\",\"inputs\":[{\"name\":\"role\",\"type\":\"bytes32\",\"indexed\":true,\"internalType\":\"bytes32\"},{\"name\":\"account\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"},{\"name\":\"sender\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"SubTaskRecorded\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"subTaskId\",\"type\":\"uint256\",\"indexed\":false,\"internalType\":\"uint256\"},{\"name\":\"agent\",\"type\":\"uint8\",\"indexed\":true,\"internalType\":\"enumAgentTaskManager.TaskAgent\"},{\"name\":\"stepName\",\"type\":\"string\",\"indexed\":false,\"internalType\":\"string\"},{\"name\":\"summary\",\"type\":\"string\",\"indexed\":false,\"internalType\":\"string\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"TaskCancelled\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"cancelledBy\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"TaskCreated\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"owner\",\"type\":\"address\",\"indexed\":true,\"internalType\":\"address\"},{\"name\":\"isActionable\",\"type\":\"bool\",\"indexed\":false,\"internalType\":\"bool\"},{\"name\":\"summary\",\"type\":\"string\",\"indexed\":false,\"internalType\":\"string\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"TradeExecuted\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"tradeId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"ticker\",\"type\":\"string\",\"indexed\":false,\"internalType\":\"string\"},{\"name\":\"side\",\"type\":\"uint8\",\"indexed\":false,\"internalType\":\"enumAgentTaskManager.TradeSide\"},{\"name\":\"amount\",\"type\":\"uint256\",\"indexed\":false,\"internalType\":\"uint256\"},{\"name\":\"summary\",\"type\":\"string\",\"indexed\":false,\"internalType\":\"string\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"TradePermissionGranted\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"indexed\":true,\"internalType\":\"uint256\"},{\"name\":\"side\",\"type\":\"uint8\",\"indexed\":false,\"internalType\":\"enumAgentTaskManager.TradeSide\"},{\"name\":\"ticker\",\"type\":\"string\",\"indexed\":false,\"internalType\":\"string\"},{\"name\":\"totalBudget\",\"type\":\"uint256\",\"indexed\":false,\"internalType\":\"uint256\"},{\"name\":\"expiresAt\",\"type\":\"uint64\",\"indexed\":false,\"internalType\":\"uint64\"}],\"anonymous\":false},{\"type\":\"event\",\"name\":\"Unpaused\",\"inputs\":[{\"name\":\"account\",\"type\":\"address\",\"indexed\":false,\"internalType\":\"address\"}],\"anonymous\":false},{\"type\":\"error\",\"name\":\"AccessControlBadConfirmation\",\"inputs\":[]},{\"type\":\"error\",\"name\":\"AccessControlUnauthorizedAccount\",\"inputs\":[{\"name\":\"account\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"neededRole\",\"type\":\"bytes32\",\"internalType\":\"bytes32\"}]},{\"type\":\"error\",\"name\":\"AllowanceExceeded\",\"inputs\":[{\"name\":\"amount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"allowance\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"BudgetExceeded\",\"inputs\":[{\"name\":\"amount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"remaining\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"CooldownActive\",\"inputs\":[{\"name\":\"currentTime\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"readyTime\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"EnforcedPause\",\"inputs\":[]},{\"type\":\"error\",\"name\":\"ExpectedPause\",\"inputs\":[]},{\"type\":\"error\",\"name\":\"InvalidOwnerSignature\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"owner\",\"type\":\"address\",\"internalType\":\"address\"}]},{\"type\":\"error\",\"name\":\"InvalidShortString\",\"inputs\":[]},{\"type\":\"error\",\"name\":\"MaxAmountPerTradeExceeded\",\"inputs\":[{\"name\":\"amount\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"maxAmount\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"NoTradePermission\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"NotAgent\",\"inputs\":[{\"name\":\"account\",\"type\":\"address\",\"internalType\":\"address\"}]},{\"type\":\"error\",\"name\":\"NotOwnerOrAgent\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"caller\",\"type\":\"address\",\"internalType\":\"address\"}]},{\"type\":\"error\",\"name\":\"RecordTaskMismatch\",\"inputs\":[{\"name\":\"recordTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"ReentrancyGuardReentrantCall\",\"inputs\":[]},{\"type\":\"error\",\"name\":\"SafeCastOverflowedUintDowncast\",\"inputs\":[{\"name\":\"bits\",\"type\":\"uint8\",\"internalType\":\"uint8\"},{\"name\":\"value\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"SafeERC20FailedOperation\",\"inputs\":[{\"name\":\"token\",\"type\":\"address\",\"internalType\":\"address\"}]},{\"type\":\"error\",\"name\":\"SideMismatch\",\"inputs\":[{\"name\":\"expected\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TradeSide\"},{\"name\":\"actual\",\"type\":\"uint8\",\"internalType\":\"enumAgentTaskManager.TradeSide\"}]},{\"type\":\"error\",\"name\":\"SignatureExpired\",\"inputs\":[{\"name\":\"deadline\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"StockNotFound\",\"inputs\":[{\"name\":\"ticker\",\"type\":\"string\",\"internalType\":\"string\"}]},{\"type\":\"error\",\"name\":\"StringTooLong\",\"inputs\":[{\"name\":\"str\",\"type\":\"string\",\"internalType\":\"string\"}]},{\"type\":\"error\",\"name\":\"SubTaskNotDone\",\"inputs\":[{\"name\":\"subTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"SubTaskNotFound\",\"inputs\":[{\"name\":\"subTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"SubTaskTaskMismatch\",\"inputs\":[{\"name\":\"subTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"expectedTaskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"TaskNotActionable\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"TaskNotActive\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"TaskNotFound\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"TickerMismatch\",\"inputs\":[{\"name\":\"ticker\",\"type\":\"string\",\"internalType\":\"string\"}]},{\"type\":\"error\",\"name\":\"TradePermissionAlreadyGranted\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"}]},{\"type\":\"error\",\"name\":\"TradePermissionExpired\",\"inputs\":[{\"name\":\"taskId\",\"type\":\"uint256\",\"internalType\":\"uint256\"},{\"name\":\"expiresAt\",\"type\":\"uint64\",\"internalType\":\"uint64\"}]},{\"type\":\"error\",\"name\":\"ZeroAddress\",\"inputs\":[]},{\"type\":\"error\",\"name\":\"ZeroMinimumOutput\",\"inputs\":[]}]",
 }
 
 // AgentTaskManagerABI is the input ABI used to generate the binding from.
@@ -260,6 +270,169 @@ func (_AgentTaskManager *AgentTaskManagerCallerSession) DEFAULTADMINROLE() ([32]
 	return _AgentTaskManager.Contract.DEFAULTADMINROLE(&_AgentTaskManager.CallOpts)
 }
 
+// GUARDIANROLE is a free data retrieval call binding the contract method 0x24ea54f4.
+//
+// Solidity: function GUARDIAN_ROLE() view returns(bytes32)
+func (_AgentTaskManager *AgentTaskManagerCaller) GUARDIANROLE(opts *bind.CallOpts) ([32]byte, error) {
+	var out []interface{}
+	err := _AgentTaskManager.contract.Call(opts, &out, "GUARDIAN_ROLE")
+
+	if err != nil {
+		return *new([32]byte), err
+	}
+
+	out0 := *abi.ConvertType(out[0], new([32]byte)).(*[32]byte)
+
+	return out0, err
+
+}
+
+// GUARDIANROLE is a free data retrieval call binding the contract method 0x24ea54f4.
+//
+// Solidity: function GUARDIAN_ROLE() view returns(bytes32)
+func (_AgentTaskManager *AgentTaskManagerSession) GUARDIANROLE() ([32]byte, error) {
+	return _AgentTaskManager.Contract.GUARDIANROLE(&_AgentTaskManager.CallOpts)
+}
+
+// GUARDIANROLE is a free data retrieval call binding the contract method 0x24ea54f4.
+//
+// Solidity: function GUARDIAN_ROLE() view returns(bytes32)
+func (_AgentTaskManager *AgentTaskManagerCallerSession) GUARDIANROLE() ([32]byte, error) {
+	return _AgentTaskManager.Contract.GUARDIANROLE(&_AgentTaskManager.CallOpts)
+}
+
+// TRADEPERMISSIONTYPEHASH is a free data retrieval call binding the contract method 0xa0cb4868.
+//
+// Solidity: function TRADE_PERMISSION_TYPEHASH() view returns(bytes32)
+func (_AgentTaskManager *AgentTaskManagerCaller) TRADEPERMISSIONTYPEHASH(opts *bind.CallOpts) ([32]byte, error) {
+	var out []interface{}
+	err := _AgentTaskManager.contract.Call(opts, &out, "TRADE_PERMISSION_TYPEHASH")
+
+	if err != nil {
+		return *new([32]byte), err
+	}
+
+	out0 := *abi.ConvertType(out[0], new([32]byte)).(*[32]byte)
+
+	return out0, err
+
+}
+
+// TRADEPERMISSIONTYPEHASH is a free data retrieval call binding the contract method 0xa0cb4868.
+//
+// Solidity: function TRADE_PERMISSION_TYPEHASH() view returns(bytes32)
+func (_AgentTaskManager *AgentTaskManagerSession) TRADEPERMISSIONTYPEHASH() ([32]byte, error) {
+	return _AgentTaskManager.Contract.TRADEPERMISSIONTYPEHASH(&_AgentTaskManager.CallOpts)
+}
+
+// TRADEPERMISSIONTYPEHASH is a free data retrieval call binding the contract method 0xa0cb4868.
+//
+// Solidity: function TRADE_PERMISSION_TYPEHASH() view returns(bytes32)
+func (_AgentTaskManager *AgentTaskManagerCallerSession) TRADEPERMISSIONTYPEHASH() ([32]byte, error) {
+	return _AgentTaskManager.Contract.TRADEPERMISSIONTYPEHASH(&_AgentTaskManager.CallOpts)
+}
+
+// DomainSeparator is a free data retrieval call binding the contract method 0xf698da25.
+//
+// Solidity: function domainSeparator() view returns(bytes32)
+func (_AgentTaskManager *AgentTaskManagerCaller) DomainSeparator(opts *bind.CallOpts) ([32]byte, error) {
+	var out []interface{}
+	err := _AgentTaskManager.contract.Call(opts, &out, "domainSeparator")
+
+	if err != nil {
+		return *new([32]byte), err
+	}
+
+	out0 := *abi.ConvertType(out[0], new([32]byte)).(*[32]byte)
+
+	return out0, err
+
+}
+
+// DomainSeparator is a free data retrieval call binding the contract method 0xf698da25.
+//
+// Solidity: function domainSeparator() view returns(bytes32)
+func (_AgentTaskManager *AgentTaskManagerSession) DomainSeparator() ([32]byte, error) {
+	return _AgentTaskManager.Contract.DomainSeparator(&_AgentTaskManager.CallOpts)
+}
+
+// DomainSeparator is a free data retrieval call binding the contract method 0xf698da25.
+//
+// Solidity: function domainSeparator() view returns(bytes32)
+func (_AgentTaskManager *AgentTaskManagerCallerSession) DomainSeparator() ([32]byte, error) {
+	return _AgentTaskManager.Contract.DomainSeparator(&_AgentTaskManager.CallOpts)
+}
+
+// Eip712Domain is a free data retrieval call binding the contract method 0x84b0196e.
+//
+// Solidity: function eip712Domain() view returns(bytes1 fields, string name, string version, uint256 chainId, address verifyingContract, bytes32 salt, uint256[] extensions)
+func (_AgentTaskManager *AgentTaskManagerCaller) Eip712Domain(opts *bind.CallOpts) (struct {
+	Fields            [1]byte
+	Name              string
+	Version           string
+	ChainId           *big.Int
+	VerifyingContract common.Address
+	Salt              [32]byte
+	Extensions        []*big.Int
+}, error) {
+	var out []interface{}
+	err := _AgentTaskManager.contract.Call(opts, &out, "eip712Domain")
+
+	outstruct := new(struct {
+		Fields            [1]byte
+		Name              string
+		Version           string
+		ChainId           *big.Int
+		VerifyingContract common.Address
+		Salt              [32]byte
+		Extensions        []*big.Int
+	})
+	if err != nil {
+		return *outstruct, err
+	}
+
+	outstruct.Fields = *abi.ConvertType(out[0], new([1]byte)).(*[1]byte)
+	outstruct.Name = *abi.ConvertType(out[1], new(string)).(*string)
+	outstruct.Version = *abi.ConvertType(out[2], new(string)).(*string)
+	outstruct.ChainId = *abi.ConvertType(out[3], new(*big.Int)).(**big.Int)
+	outstruct.VerifyingContract = *abi.ConvertType(out[4], new(common.Address)).(*common.Address)
+	outstruct.Salt = *abi.ConvertType(out[5], new([32]byte)).(*[32]byte)
+	outstruct.Extensions = *abi.ConvertType(out[6], new([]*big.Int)).(*[]*big.Int)
+
+	return *outstruct, err
+
+}
+
+// Eip712Domain is a free data retrieval call binding the contract method 0x84b0196e.
+//
+// Solidity: function eip712Domain() view returns(bytes1 fields, string name, string version, uint256 chainId, address verifyingContract, bytes32 salt, uint256[] extensions)
+func (_AgentTaskManager *AgentTaskManagerSession) Eip712Domain() (struct {
+	Fields            [1]byte
+	Name              string
+	Version           string
+	ChainId           *big.Int
+	VerifyingContract common.Address
+	Salt              [32]byte
+	Extensions        []*big.Int
+}, error) {
+	return _AgentTaskManager.Contract.Eip712Domain(&_AgentTaskManager.CallOpts)
+}
+
+// Eip712Domain is a free data retrieval call binding the contract method 0x84b0196e.
+//
+// Solidity: function eip712Domain() view returns(bytes1 fields, string name, string version, uint256 chainId, address verifyingContract, bytes32 salt, uint256[] extensions)
+func (_AgentTaskManager *AgentTaskManagerCallerSession) Eip712Domain() (struct {
+	Fields            [1]byte
+	Name              string
+	Version           string
+	ChainId           *big.Int
+	VerifyingContract common.Address
+	Salt              [32]byte
+	Extensions        []*big.Int
+}, error) {
+	return _AgentTaskManager.Contract.Eip712Domain(&_AgentTaskManager.CallOpts)
+}
+
 // GetRoleAdmin is a free data retrieval call binding the contract method 0x248a9ca3.
 //
 // Solidity: function getRoleAdmin(bytes32 role) view returns(bytes32)
@@ -382,6 +555,68 @@ func (_AgentTaskManager *AgentTaskManagerSession) IsActive(taskId *big.Int) (boo
 // Solidity: function isActive(uint256 taskId) view returns(bool)
 func (_AgentTaskManager *AgentTaskManagerCallerSession) IsActive(taskId *big.Int) (bool, error) {
 	return _AgentTaskManager.Contract.IsActive(&_AgentTaskManager.CallOpts, taskId)
+}
+
+// Nonces is a free data retrieval call binding the contract method 0x7ecebe00.
+//
+// Solidity: function nonces(address owner) view returns(uint256 nonce)
+func (_AgentTaskManager *AgentTaskManagerCaller) Nonces(opts *bind.CallOpts, owner common.Address) (*big.Int, error) {
+	var out []interface{}
+	err := _AgentTaskManager.contract.Call(opts, &out, "nonces", owner)
+
+	if err != nil {
+		return *new(*big.Int), err
+	}
+
+	out0 := *abi.ConvertType(out[0], new(*big.Int)).(**big.Int)
+
+	return out0, err
+
+}
+
+// Nonces is a free data retrieval call binding the contract method 0x7ecebe00.
+//
+// Solidity: function nonces(address owner) view returns(uint256 nonce)
+func (_AgentTaskManager *AgentTaskManagerSession) Nonces(owner common.Address) (*big.Int, error) {
+	return _AgentTaskManager.Contract.Nonces(&_AgentTaskManager.CallOpts, owner)
+}
+
+// Nonces is a free data retrieval call binding the contract method 0x7ecebe00.
+//
+// Solidity: function nonces(address owner) view returns(uint256 nonce)
+func (_AgentTaskManager *AgentTaskManagerCallerSession) Nonces(owner common.Address) (*big.Int, error) {
+	return _AgentTaskManager.Contract.Nonces(&_AgentTaskManager.CallOpts, owner)
+}
+
+// Paused is a free data retrieval call binding the contract method 0x5c975abb.
+//
+// Solidity: function paused() view returns(bool)
+func (_AgentTaskManager *AgentTaskManagerCaller) Paused(opts *bind.CallOpts) (bool, error) {
+	var out []interface{}
+	err := _AgentTaskManager.contract.Call(opts, &out, "paused")
+
+	if err != nil {
+		return *new(bool), err
+	}
+
+	out0 := *abi.ConvertType(out[0], new(bool)).(*bool)
+
+	return out0, err
+
+}
+
+// Paused is a free data retrieval call binding the contract method 0x5c975abb.
+//
+// Solidity: function paused() view returns(bool)
+func (_AgentTaskManager *AgentTaskManagerSession) Paused() (bool, error) {
+	return _AgentTaskManager.Contract.Paused(&_AgentTaskManager.CallOpts)
+}
+
+// Paused is a free data retrieval call binding the contract method 0x5c975abb.
+//
+// Solidity: function paused() view returns(bool)
+func (_AgentTaskManager *AgentTaskManagerCallerSession) Paused() (bool, error) {
+	return _AgentTaskManager.Contract.Paused(&_AgentTaskManager.CallOpts)
 }
 
 // Protocol is a free data retrieval call binding the contract method 0x8ce74426.
@@ -810,8 +1045,10 @@ func (_AgentTaskManager *AgentTaskManagerCallerSession) TradeIdsForTask(taskId *
 
 // TradePermissions is a free data retrieval call binding the contract method 0x3b4e23ab.
 //
-// Solidity: function tradePermissions(uint256 taskId) view returns(uint256 totalBudget, uint256 usedBudget, uint64 expiresAt, uint256 maxAmountPerTrade, uint256 cooldownInterval, uint256 lastExecutedAt)
+// Solidity: function tradePermissions(uint256 taskId) view returns(uint8 side, bytes32 tickerHash, uint256 totalBudget, uint256 usedBudget, uint64 expiresAt, uint256 maxAmountPerTrade, uint256 cooldownInterval, uint256 lastExecutedAt)
 func (_AgentTaskManager *AgentTaskManagerCaller) TradePermissions(opts *bind.CallOpts, taskId *big.Int) (struct {
+	Side              uint8
+	TickerHash        [32]byte
 	TotalBudget       *big.Int
 	UsedBudget        *big.Int
 	ExpiresAt         uint64
@@ -823,6 +1060,8 @@ func (_AgentTaskManager *AgentTaskManagerCaller) TradePermissions(opts *bind.Cal
 	err := _AgentTaskManager.contract.Call(opts, &out, "tradePermissions", taskId)
 
 	outstruct := new(struct {
+		Side              uint8
+		TickerHash        [32]byte
 		TotalBudget       *big.Int
 		UsedBudget        *big.Int
 		ExpiresAt         uint64
@@ -834,12 +1073,14 @@ func (_AgentTaskManager *AgentTaskManagerCaller) TradePermissions(opts *bind.Cal
 		return *outstruct, err
 	}
 
-	outstruct.TotalBudget = *abi.ConvertType(out[0], new(*big.Int)).(**big.Int)
-	outstruct.UsedBudget = *abi.ConvertType(out[1], new(*big.Int)).(**big.Int)
-	outstruct.ExpiresAt = *abi.ConvertType(out[2], new(uint64)).(*uint64)
-	outstruct.MaxAmountPerTrade = *abi.ConvertType(out[3], new(*big.Int)).(**big.Int)
-	outstruct.CooldownInterval = *abi.ConvertType(out[4], new(*big.Int)).(**big.Int)
-	outstruct.LastExecutedAt = *abi.ConvertType(out[5], new(*big.Int)).(**big.Int)
+	outstruct.Side = *abi.ConvertType(out[0], new(uint8)).(*uint8)
+	outstruct.TickerHash = *abi.ConvertType(out[1], new([32]byte)).(*[32]byte)
+	outstruct.TotalBudget = *abi.ConvertType(out[2], new(*big.Int)).(**big.Int)
+	outstruct.UsedBudget = *abi.ConvertType(out[3], new(*big.Int)).(**big.Int)
+	outstruct.ExpiresAt = *abi.ConvertType(out[4], new(uint64)).(*uint64)
+	outstruct.MaxAmountPerTrade = *abi.ConvertType(out[5], new(*big.Int)).(**big.Int)
+	outstruct.CooldownInterval = *abi.ConvertType(out[6], new(*big.Int)).(**big.Int)
+	outstruct.LastExecutedAt = *abi.ConvertType(out[7], new(*big.Int)).(**big.Int)
 
 	return *outstruct, err
 
@@ -847,8 +1088,10 @@ func (_AgentTaskManager *AgentTaskManagerCaller) TradePermissions(opts *bind.Cal
 
 // TradePermissions is a free data retrieval call binding the contract method 0x3b4e23ab.
 //
-// Solidity: function tradePermissions(uint256 taskId) view returns(uint256 totalBudget, uint256 usedBudget, uint64 expiresAt, uint256 maxAmountPerTrade, uint256 cooldownInterval, uint256 lastExecutedAt)
+// Solidity: function tradePermissions(uint256 taskId) view returns(uint8 side, bytes32 tickerHash, uint256 totalBudget, uint256 usedBudget, uint64 expiresAt, uint256 maxAmountPerTrade, uint256 cooldownInterval, uint256 lastExecutedAt)
 func (_AgentTaskManager *AgentTaskManagerSession) TradePermissions(taskId *big.Int) (struct {
+	Side              uint8
+	TickerHash        [32]byte
 	TotalBudget       *big.Int
 	UsedBudget        *big.Int
 	ExpiresAt         uint64
@@ -861,8 +1104,10 @@ func (_AgentTaskManager *AgentTaskManagerSession) TradePermissions(taskId *big.I
 
 // TradePermissions is a free data retrieval call binding the contract method 0x3b4e23ab.
 //
-// Solidity: function tradePermissions(uint256 taskId) view returns(uint256 totalBudget, uint256 usedBudget, uint64 expiresAt, uint256 maxAmountPerTrade, uint256 cooldownInterval, uint256 lastExecutedAt)
+// Solidity: function tradePermissions(uint256 taskId) view returns(uint8 side, bytes32 tickerHash, uint256 totalBudget, uint256 usedBudget, uint64 expiresAt, uint256 maxAmountPerTrade, uint256 cooldownInterval, uint256 lastExecutedAt)
 func (_AgentTaskManager *AgentTaskManagerCallerSession) TradePermissions(taskId *big.Int) (struct {
+	Side              uint8
+	TickerHash        [32]byte
 	TotalBudget       *big.Int
 	UsedBudget        *big.Int
 	ExpiresAt         uint64
@@ -995,46 +1240,25 @@ func (_AgentTaskManager *AgentTaskManagerTransactorSession) CreateTask(owner com
 	return _AgentTaskManager.Contract.CreateTask(&_AgentTaskManager.TransactOpts, owner, isActionable, summary, promptHash)
 }
 
-// MarkActionable is a paid mutator transaction binding the contract method 0x51a6418c.
+// ExecuteTrade is a paid mutator transaction binding the contract method 0xa19a3e65.
 //
-// Solidity: function markActionable(uint256 taskId) returns()
-func (_AgentTaskManager *AgentTaskManagerTransactor) MarkActionable(opts *bind.TransactOpts, taskId *big.Int) (*types.Transaction, error) {
-	return _AgentTaskManager.contract.Transact(opts, "markActionable", taskId)
+// Solidity: function executeTrade(uint256 taskId, uint256 subTaskId, string ticker, uint8 side, uint256 amount, uint256 minimumOutputAmount, string summary, bytes32 reasoningHash) returns(uint256 tradeId)
+func (_AgentTaskManager *AgentTaskManagerTransactor) ExecuteTrade(opts *bind.TransactOpts, taskId *big.Int, subTaskId *big.Int, ticker string, side uint8, amount *big.Int, minimumOutputAmount *big.Int, summary string, reasoningHash [32]byte) (*types.Transaction, error) {
+	return _AgentTaskManager.contract.Transact(opts, "executeTrade", taskId, subTaskId, ticker, side, amount, minimumOutputAmount, summary, reasoningHash)
 }
 
-// MarkActionable is a paid mutator transaction binding the contract method 0x51a6418c.
+// ExecuteTrade is a paid mutator transaction binding the contract method 0xa19a3e65.
 //
-// Solidity: function markActionable(uint256 taskId) returns()
-func (_AgentTaskManager *AgentTaskManagerSession) MarkActionable(taskId *big.Int) (*types.Transaction, error) {
-	return _AgentTaskManager.Contract.MarkActionable(&_AgentTaskManager.TransactOpts, taskId)
+// Solidity: function executeTrade(uint256 taskId, uint256 subTaskId, string ticker, uint8 side, uint256 amount, uint256 minimumOutputAmount, string summary, bytes32 reasoningHash) returns(uint256 tradeId)
+func (_AgentTaskManager *AgentTaskManagerSession) ExecuteTrade(taskId *big.Int, subTaskId *big.Int, ticker string, side uint8, amount *big.Int, minimumOutputAmount *big.Int, summary string, reasoningHash [32]byte) (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.ExecuteTrade(&_AgentTaskManager.TransactOpts, taskId, subTaskId, ticker, side, amount, minimumOutputAmount, summary, reasoningHash)
 }
 
-// MarkActionable is a paid mutator transaction binding the contract method 0x51a6418c.
+// ExecuteTrade is a paid mutator transaction binding the contract method 0xa19a3e65.
 //
-// Solidity: function markActionable(uint256 taskId) returns()
-func (_AgentTaskManager *AgentTaskManagerTransactorSession) MarkActionable(taskId *big.Int) (*types.Transaction, error) {
-	return _AgentTaskManager.Contract.MarkActionable(&_AgentTaskManager.TransactOpts, taskId)
-}
-
-// ExecuteTrade is a paid mutator transaction binding the contract method 0x575c7e50.
-//
-// Solidity: function executeTrade(uint256 taskId, uint256 subTaskId, address token, string ticker, uint8 side, uint256 amount, uint256 minimumOutputAmount, string summary, bytes32 reasoningHash) returns(uint256 tradeId)
-func (_AgentTaskManager *AgentTaskManagerTransactor) ExecuteTrade(opts *bind.TransactOpts, taskId *big.Int, subTaskId *big.Int, token common.Address, ticker string, side uint8, amount *big.Int, minimumOutputAmount *big.Int, summary string, reasoningHash [32]byte) (*types.Transaction, error) {
-	return _AgentTaskManager.contract.Transact(opts, "executeTrade", taskId, subTaskId, token, ticker, side, amount, minimumOutputAmount, summary, reasoningHash)
-}
-
-// ExecuteTrade is a paid mutator transaction binding the contract method 0x575c7e50.
-//
-// Solidity: function executeTrade(uint256 taskId, uint256 subTaskId, address token, string ticker, uint8 side, uint256 amount, uint256 minimumOutputAmount, string summary, bytes32 reasoningHash) returns(uint256 tradeId)
-func (_AgentTaskManager *AgentTaskManagerSession) ExecuteTrade(taskId *big.Int, subTaskId *big.Int, token common.Address, ticker string, side uint8, amount *big.Int, minimumOutputAmount *big.Int, summary string, reasoningHash [32]byte) (*types.Transaction, error) {
-	return _AgentTaskManager.Contract.ExecuteTrade(&_AgentTaskManager.TransactOpts, taskId, subTaskId, token, ticker, side, amount, minimumOutputAmount, summary, reasoningHash)
-}
-
-// ExecuteTrade is a paid mutator transaction binding the contract method 0x575c7e50.
-//
-// Solidity: function executeTrade(uint256 taskId, uint256 subTaskId, address token, string ticker, uint8 side, uint256 amount, uint256 minimumOutputAmount, string summary, bytes32 reasoningHash) returns(uint256 tradeId)
-func (_AgentTaskManager *AgentTaskManagerTransactorSession) ExecuteTrade(taskId *big.Int, subTaskId *big.Int, token common.Address, ticker string, side uint8, amount *big.Int, minimumOutputAmount *big.Int, summary string, reasoningHash [32]byte) (*types.Transaction, error) {
-	return _AgentTaskManager.Contract.ExecuteTrade(&_AgentTaskManager.TransactOpts, taskId, subTaskId, token, ticker, side, amount, minimumOutputAmount, summary, reasoningHash)
+// Solidity: function executeTrade(uint256 taskId, uint256 subTaskId, string ticker, uint8 side, uint256 amount, uint256 minimumOutputAmount, string summary, bytes32 reasoningHash) returns(uint256 tradeId)
+func (_AgentTaskManager *AgentTaskManagerTransactorSession) ExecuteTrade(taskId *big.Int, subTaskId *big.Int, ticker string, side uint8, amount *big.Int, minimumOutputAmount *big.Int, summary string, reasoningHash [32]byte) (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.ExecuteTrade(&_AgentTaskManager.TransactOpts, taskId, subTaskId, ticker, side, amount, minimumOutputAmount, summary, reasoningHash)
 }
 
 // GrantRole is a paid mutator transaction binding the contract method 0x2f2ff15d.
@@ -1058,46 +1282,67 @@ func (_AgentTaskManager *AgentTaskManagerTransactorSession) GrantRole(role [32]b
 	return _AgentTaskManager.Contract.GrantRole(&_AgentTaskManager.TransactOpts, role, account)
 }
 
-// GrantTradePermission is a paid mutator transaction binding the contract method 0x0c9159de.
+// GrantTradePermission is a paid mutator transaction binding the contract method 0xd9178d5a.
 //
-// Solidity: function grantTradePermission(uint256 taskId, uint256 totalBudget, uint256 duration, uint256 maxAmountPerTrade, uint256 cooldownInterval) returns()
-func (_AgentTaskManager *AgentTaskManagerTransactor) GrantTradePermission(opts *bind.TransactOpts, taskId *big.Int, totalBudget *big.Int, duration *big.Int, maxAmountPerTrade *big.Int, cooldownInterval *big.Int) (*types.Transaction, error) {
-	return _AgentTaskManager.contract.Transact(opts, "grantTradePermission", taskId, totalBudget, duration, maxAmountPerTrade, cooldownInterval)
+// Solidity: function grantTradePermission(uint256 taskId, (uint8,string,uint256,uint256,uint256,uint256) terms, uint256 deadline, bytes ownerSignature) returns()
+func (_AgentTaskManager *AgentTaskManagerTransactor) GrantTradePermission(opts *bind.TransactOpts, taskId *big.Int, terms AgentTaskManagerTradePermissionTerms, deadline *big.Int, ownerSignature []byte) (*types.Transaction, error) {
+	return _AgentTaskManager.contract.Transact(opts, "grantTradePermission", taskId, terms, deadline, ownerSignature)
 }
 
-// GrantTradePermission is a paid mutator transaction binding the contract method 0x0c9159de.
+// GrantTradePermission is a paid mutator transaction binding the contract method 0xd9178d5a.
 //
-// Solidity: function grantTradePermission(uint256 taskId, uint256 totalBudget, uint256 duration, uint256 maxAmountPerTrade, uint256 cooldownInterval) returns()
-func (_AgentTaskManager *AgentTaskManagerSession) GrantTradePermission(taskId *big.Int, totalBudget *big.Int, duration *big.Int, maxAmountPerTrade *big.Int, cooldownInterval *big.Int) (*types.Transaction, error) {
-	return _AgentTaskManager.Contract.GrantTradePermission(&_AgentTaskManager.TransactOpts, taskId, totalBudget, duration, maxAmountPerTrade, cooldownInterval)
+// Solidity: function grantTradePermission(uint256 taskId, (uint8,string,uint256,uint256,uint256,uint256) terms, uint256 deadline, bytes ownerSignature) returns()
+func (_AgentTaskManager *AgentTaskManagerSession) GrantTradePermission(taskId *big.Int, terms AgentTaskManagerTradePermissionTerms, deadline *big.Int, ownerSignature []byte) (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.GrantTradePermission(&_AgentTaskManager.TransactOpts, taskId, terms, deadline, ownerSignature)
 }
 
-// GrantTradePermission is a paid mutator transaction binding the contract method 0x0c9159de.
+// GrantTradePermission is a paid mutator transaction binding the contract method 0xd9178d5a.
 //
-// Solidity: function grantTradePermission(uint256 taskId, uint256 totalBudget, uint256 duration, uint256 maxAmountPerTrade, uint256 cooldownInterval) returns()
-func (_AgentTaskManager *AgentTaskManagerTransactorSession) GrantTradePermission(taskId *big.Int, totalBudget *big.Int, duration *big.Int, maxAmountPerTrade *big.Int, cooldownInterval *big.Int) (*types.Transaction, error) {
-	return _AgentTaskManager.Contract.GrantTradePermission(&_AgentTaskManager.TransactOpts, taskId, totalBudget, duration, maxAmountPerTrade, cooldownInterval)
+// Solidity: function grantTradePermission(uint256 taskId, (uint8,string,uint256,uint256,uint256,uint256) terms, uint256 deadline, bytes ownerSignature) returns()
+func (_AgentTaskManager *AgentTaskManagerTransactorSession) GrantTradePermission(taskId *big.Int, terms AgentTaskManagerTradePermissionTerms, deadline *big.Int, ownerSignature []byte) (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.GrantTradePermission(&_AgentTaskManager.TransactOpts, taskId, terms, deadline, ownerSignature)
 }
 
-// GrantTradePermission0 is a paid mutator transaction binding the contract method 0xa80edf02.
+// MarkActionable is a paid mutator transaction binding the contract method 0x51a6418c.
 //
-// Solidity: function grantTradePermission(uint256 taskId, uint256 totalBudget, uint256 duration) returns()
-func (_AgentTaskManager *AgentTaskManagerTransactor) GrantTradePermission0(opts *bind.TransactOpts, taskId *big.Int, totalBudget *big.Int, duration *big.Int) (*types.Transaction, error) {
-	return _AgentTaskManager.contract.Transact(opts, "grantTradePermission0", taskId, totalBudget, duration)
+// Solidity: function markActionable(uint256 taskId) returns()
+func (_AgentTaskManager *AgentTaskManagerTransactor) MarkActionable(opts *bind.TransactOpts, taskId *big.Int) (*types.Transaction, error) {
+	return _AgentTaskManager.contract.Transact(opts, "markActionable", taskId)
 }
 
-// GrantTradePermission0 is a paid mutator transaction binding the contract method 0xa80edf02.
+// MarkActionable is a paid mutator transaction binding the contract method 0x51a6418c.
 //
-// Solidity: function grantTradePermission(uint256 taskId, uint256 totalBudget, uint256 duration) returns()
-func (_AgentTaskManager *AgentTaskManagerSession) GrantTradePermission0(taskId *big.Int, totalBudget *big.Int, duration *big.Int) (*types.Transaction, error) {
-	return _AgentTaskManager.Contract.GrantTradePermission0(&_AgentTaskManager.TransactOpts, taskId, totalBudget, duration)
+// Solidity: function markActionable(uint256 taskId) returns()
+func (_AgentTaskManager *AgentTaskManagerSession) MarkActionable(taskId *big.Int) (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.MarkActionable(&_AgentTaskManager.TransactOpts, taskId)
 }
 
-// GrantTradePermission0 is a paid mutator transaction binding the contract method 0xa80edf02.
+// MarkActionable is a paid mutator transaction binding the contract method 0x51a6418c.
 //
-// Solidity: function grantTradePermission(uint256 taskId, uint256 totalBudget, uint256 duration) returns()
-func (_AgentTaskManager *AgentTaskManagerTransactorSession) GrantTradePermission0(taskId *big.Int, totalBudget *big.Int, duration *big.Int) (*types.Transaction, error) {
-	return _AgentTaskManager.Contract.GrantTradePermission0(&_AgentTaskManager.TransactOpts, taskId, totalBudget, duration)
+// Solidity: function markActionable(uint256 taskId) returns()
+func (_AgentTaskManager *AgentTaskManagerTransactorSession) MarkActionable(taskId *big.Int) (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.MarkActionable(&_AgentTaskManager.TransactOpts, taskId)
+}
+
+// Pause is a paid mutator transaction binding the contract method 0x8456cb59.
+//
+// Solidity: function pause() returns()
+func (_AgentTaskManager *AgentTaskManagerTransactor) Pause(opts *bind.TransactOpts) (*types.Transaction, error) {
+	return _AgentTaskManager.contract.Transact(opts, "pause")
+}
+
+// Pause is a paid mutator transaction binding the contract method 0x8456cb59.
+//
+// Solidity: function pause() returns()
+func (_AgentTaskManager *AgentTaskManagerSession) Pause() (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.Pause(&_AgentTaskManager.TransactOpts)
+}
+
+// Pause is a paid mutator transaction binding the contract method 0x8456cb59.
+//
+// Solidity: function pause() returns()
+func (_AgentTaskManager *AgentTaskManagerTransactorSession) Pause() (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.Pause(&_AgentTaskManager.TransactOpts)
 }
 
 // RecordSubTasks is a paid mutator transaction binding the contract method 0xd4243b1a.
@@ -1142,6 +1387,27 @@ func (_AgentTaskManager *AgentTaskManagerTransactorSession) RenounceRole(role [3
 	return _AgentTaskManager.Contract.RenounceRole(&_AgentTaskManager.TransactOpts, role, callerConfirmation)
 }
 
+// RevokeAgent is a paid mutator transaction binding the contract method 0x7da6ac0d.
+//
+// Solidity: function revokeAgent(address agent) returns()
+func (_AgentTaskManager *AgentTaskManagerTransactor) RevokeAgent(opts *bind.TransactOpts, agent common.Address) (*types.Transaction, error) {
+	return _AgentTaskManager.contract.Transact(opts, "revokeAgent", agent)
+}
+
+// RevokeAgent is a paid mutator transaction binding the contract method 0x7da6ac0d.
+//
+// Solidity: function revokeAgent(address agent) returns()
+func (_AgentTaskManager *AgentTaskManagerSession) RevokeAgent(agent common.Address) (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.RevokeAgent(&_AgentTaskManager.TransactOpts, agent)
+}
+
+// RevokeAgent is a paid mutator transaction binding the contract method 0x7da6ac0d.
+//
+// Solidity: function revokeAgent(address agent) returns()
+func (_AgentTaskManager *AgentTaskManagerTransactorSession) RevokeAgent(agent common.Address) (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.RevokeAgent(&_AgentTaskManager.TransactOpts, agent)
+}
+
 // RevokeRole is a paid mutator transaction binding the contract method 0xd547741f.
 //
 // Solidity: function revokeRole(bytes32 role, address account) returns()
@@ -1161,6 +1427,447 @@ func (_AgentTaskManager *AgentTaskManagerSession) RevokeRole(role [32]byte, acco
 // Solidity: function revokeRole(bytes32 role, address account) returns()
 func (_AgentTaskManager *AgentTaskManagerTransactorSession) RevokeRole(role [32]byte, account common.Address) (*types.Transaction, error) {
 	return _AgentTaskManager.Contract.RevokeRole(&_AgentTaskManager.TransactOpts, role, account)
+}
+
+// Unpause is a paid mutator transaction binding the contract method 0x3f4ba83a.
+//
+// Solidity: function unpause() returns()
+func (_AgentTaskManager *AgentTaskManagerTransactor) Unpause(opts *bind.TransactOpts) (*types.Transaction, error) {
+	return _AgentTaskManager.contract.Transact(opts, "unpause")
+}
+
+// Unpause is a paid mutator transaction binding the contract method 0x3f4ba83a.
+//
+// Solidity: function unpause() returns()
+func (_AgentTaskManager *AgentTaskManagerSession) Unpause() (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.Unpause(&_AgentTaskManager.TransactOpts)
+}
+
+// Unpause is a paid mutator transaction binding the contract method 0x3f4ba83a.
+//
+// Solidity: function unpause() returns()
+func (_AgentTaskManager *AgentTaskManagerTransactorSession) Unpause() (*types.Transaction, error) {
+	return _AgentTaskManager.Contract.Unpause(&_AgentTaskManager.TransactOpts)
+}
+
+// AgentTaskManagerAgentRevokedIterator is returned from FilterAgentRevoked and is used to iterate over the raw logs and unpacked data for AgentRevoked events raised by the AgentTaskManager contract.
+type AgentTaskManagerAgentRevokedIterator struct {
+	Event *AgentTaskManagerAgentRevoked // Event containing the contract specifics and raw log
+
+	contract *bind.BoundContract // Generic contract to use for unpacking event data
+	event    string              // Event name to use for unpacking event data
+
+	logs chan types.Log        // Log channel receiving the found contract events
+	sub  ethereum.Subscription // Subscription for errors, completion and termination
+	done bool                  // Whether the subscription completed delivering logs
+	fail error                 // Occurred error to stop iteration
+}
+
+// Next advances the iterator to the subsequent event, returning whether there
+// are any more events found. In case of a retrieval or parsing error, false is
+// returned and Error() can be queried for the exact failure.
+func (it *AgentTaskManagerAgentRevokedIterator) Next() bool {
+	// If the iterator failed, stop iterating
+	if it.fail != nil {
+		return false
+	}
+	// If the iterator completed, deliver directly whatever's available
+	if it.done {
+		select {
+		case log := <-it.logs:
+			it.Event = new(AgentTaskManagerAgentRevoked)
+			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
+				it.fail = err
+				return false
+			}
+			it.Event.Raw = log
+			return true
+
+		default:
+			return false
+		}
+	}
+	// Iterator still in progress, wait for either a data or an error event
+	select {
+	case log := <-it.logs:
+		it.Event = new(AgentTaskManagerAgentRevoked)
+		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
+			it.fail = err
+			return false
+		}
+		it.Event.Raw = log
+		return true
+
+	case err := <-it.sub.Err():
+		it.done = true
+		it.fail = err
+		return it.Next()
+	}
+}
+
+// Error returns any retrieval or parsing error occurred during filtering.
+func (it *AgentTaskManagerAgentRevokedIterator) Error() error {
+	return it.fail
+}
+
+// Close terminates the iteration process, releasing any pending underlying
+// resources.
+func (it *AgentTaskManagerAgentRevokedIterator) Close() error {
+	it.sub.Unsubscribe()
+	return nil
+}
+
+// AgentTaskManagerAgentRevoked represents a AgentRevoked event raised by the AgentTaskManager contract.
+type AgentTaskManagerAgentRevoked struct {
+	Agent    common.Address
+	Guardian common.Address
+	Raw      types.Log // Blockchain specific contextual infos
+}
+
+// FilterAgentRevoked is a free log retrieval operation binding the contract event 0x3855bc4f5f7ba28049e0abd622b6ffbbf63cb46e6b09593b9213c9fd38db5cad.
+//
+// Solidity: event AgentRevoked(address indexed agent, address indexed guardian)
+func (_AgentTaskManager *AgentTaskManagerFilterer) FilterAgentRevoked(opts *bind.FilterOpts, agent []common.Address, guardian []common.Address) (*AgentTaskManagerAgentRevokedIterator, error) {
+
+	var agentRule []interface{}
+	for _, agentItem := range agent {
+		agentRule = append(agentRule, agentItem)
+	}
+	var guardianRule []interface{}
+	for _, guardianItem := range guardian {
+		guardianRule = append(guardianRule, guardianItem)
+	}
+
+	logs, sub, err := _AgentTaskManager.contract.FilterLogs(opts, "AgentRevoked", agentRule, guardianRule)
+	if err != nil {
+		return nil, err
+	}
+	return &AgentTaskManagerAgentRevokedIterator{contract: _AgentTaskManager.contract, event: "AgentRevoked", logs: logs, sub: sub}, nil
+}
+
+// WatchAgentRevoked is a free log subscription operation binding the contract event 0x3855bc4f5f7ba28049e0abd622b6ffbbf63cb46e6b09593b9213c9fd38db5cad.
+//
+// Solidity: event AgentRevoked(address indexed agent, address indexed guardian)
+func (_AgentTaskManager *AgentTaskManagerFilterer) WatchAgentRevoked(opts *bind.WatchOpts, sink chan<- *AgentTaskManagerAgentRevoked, agent []common.Address, guardian []common.Address) (event.Subscription, error) {
+
+	var agentRule []interface{}
+	for _, agentItem := range agent {
+		agentRule = append(agentRule, agentItem)
+	}
+	var guardianRule []interface{}
+	for _, guardianItem := range guardian {
+		guardianRule = append(guardianRule, guardianItem)
+	}
+
+	logs, sub, err := _AgentTaskManager.contract.WatchLogs(opts, "AgentRevoked", agentRule, guardianRule)
+	if err != nil {
+		return nil, err
+	}
+	return event.NewSubscription(func(quit <-chan struct{}) error {
+		defer sub.Unsubscribe()
+		for {
+			select {
+			case log := <-logs:
+				// New log arrived, parse the event and forward to the user
+				event := new(AgentTaskManagerAgentRevoked)
+				if err := _AgentTaskManager.contract.UnpackLog(event, "AgentRevoked", log); err != nil {
+					return err
+				}
+				event.Raw = log
+
+				select {
+				case sink <- event:
+				case err := <-sub.Err():
+					return err
+				case <-quit:
+					return nil
+				}
+			case err := <-sub.Err():
+				return err
+			case <-quit:
+				return nil
+			}
+		}
+	}), nil
+}
+
+// ParseAgentRevoked is a log parse operation binding the contract event 0x3855bc4f5f7ba28049e0abd622b6ffbbf63cb46e6b09593b9213c9fd38db5cad.
+//
+// Solidity: event AgentRevoked(address indexed agent, address indexed guardian)
+func (_AgentTaskManager *AgentTaskManagerFilterer) ParseAgentRevoked(log types.Log) (*AgentTaskManagerAgentRevoked, error) {
+	event := new(AgentTaskManagerAgentRevoked)
+	if err := _AgentTaskManager.contract.UnpackLog(event, "AgentRevoked", log); err != nil {
+		return nil, err
+	}
+	event.Raw = log
+	return event, nil
+}
+
+// AgentTaskManagerEIP712DomainChangedIterator is returned from FilterEIP712DomainChanged and is used to iterate over the raw logs and unpacked data for EIP712DomainChanged events raised by the AgentTaskManager contract.
+type AgentTaskManagerEIP712DomainChangedIterator struct {
+	Event *AgentTaskManagerEIP712DomainChanged // Event containing the contract specifics and raw log
+
+	contract *bind.BoundContract // Generic contract to use for unpacking event data
+	event    string              // Event name to use for unpacking event data
+
+	logs chan types.Log        // Log channel receiving the found contract events
+	sub  ethereum.Subscription // Subscription for errors, completion and termination
+	done bool                  // Whether the subscription completed delivering logs
+	fail error                 // Occurred error to stop iteration
+}
+
+// Next advances the iterator to the subsequent event, returning whether there
+// are any more events found. In case of a retrieval or parsing error, false is
+// returned and Error() can be queried for the exact failure.
+func (it *AgentTaskManagerEIP712DomainChangedIterator) Next() bool {
+	// If the iterator failed, stop iterating
+	if it.fail != nil {
+		return false
+	}
+	// If the iterator completed, deliver directly whatever's available
+	if it.done {
+		select {
+		case log := <-it.logs:
+			it.Event = new(AgentTaskManagerEIP712DomainChanged)
+			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
+				it.fail = err
+				return false
+			}
+			it.Event.Raw = log
+			return true
+
+		default:
+			return false
+		}
+	}
+	// Iterator still in progress, wait for either a data or an error event
+	select {
+	case log := <-it.logs:
+		it.Event = new(AgentTaskManagerEIP712DomainChanged)
+		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
+			it.fail = err
+			return false
+		}
+		it.Event.Raw = log
+		return true
+
+	case err := <-it.sub.Err():
+		it.done = true
+		it.fail = err
+		return it.Next()
+	}
+}
+
+// Error returns any retrieval or parsing error occurred during filtering.
+func (it *AgentTaskManagerEIP712DomainChangedIterator) Error() error {
+	return it.fail
+}
+
+// Close terminates the iteration process, releasing any pending underlying
+// resources.
+func (it *AgentTaskManagerEIP712DomainChangedIterator) Close() error {
+	it.sub.Unsubscribe()
+	return nil
+}
+
+// AgentTaskManagerEIP712DomainChanged represents a EIP712DomainChanged event raised by the AgentTaskManager contract.
+type AgentTaskManagerEIP712DomainChanged struct {
+	Raw types.Log // Blockchain specific contextual infos
+}
+
+// FilterEIP712DomainChanged is a free log retrieval operation binding the contract event 0x0a6387c9ea3628b88a633bb4f3b151770f70085117a15f9bf3787cda53f13d31.
+//
+// Solidity: event EIP712DomainChanged()
+func (_AgentTaskManager *AgentTaskManagerFilterer) FilterEIP712DomainChanged(opts *bind.FilterOpts) (*AgentTaskManagerEIP712DomainChangedIterator, error) {
+
+	logs, sub, err := _AgentTaskManager.contract.FilterLogs(opts, "EIP712DomainChanged")
+	if err != nil {
+		return nil, err
+	}
+	return &AgentTaskManagerEIP712DomainChangedIterator{contract: _AgentTaskManager.contract, event: "EIP712DomainChanged", logs: logs, sub: sub}, nil
+}
+
+// WatchEIP712DomainChanged is a free log subscription operation binding the contract event 0x0a6387c9ea3628b88a633bb4f3b151770f70085117a15f9bf3787cda53f13d31.
+//
+// Solidity: event EIP712DomainChanged()
+func (_AgentTaskManager *AgentTaskManagerFilterer) WatchEIP712DomainChanged(opts *bind.WatchOpts, sink chan<- *AgentTaskManagerEIP712DomainChanged) (event.Subscription, error) {
+
+	logs, sub, err := _AgentTaskManager.contract.WatchLogs(opts, "EIP712DomainChanged")
+	if err != nil {
+		return nil, err
+	}
+	return event.NewSubscription(func(quit <-chan struct{}) error {
+		defer sub.Unsubscribe()
+		for {
+			select {
+			case log := <-logs:
+				// New log arrived, parse the event and forward to the user
+				event := new(AgentTaskManagerEIP712DomainChanged)
+				if err := _AgentTaskManager.contract.UnpackLog(event, "EIP712DomainChanged", log); err != nil {
+					return err
+				}
+				event.Raw = log
+
+				select {
+				case sink <- event:
+				case err := <-sub.Err():
+					return err
+				case <-quit:
+					return nil
+				}
+			case err := <-sub.Err():
+				return err
+			case <-quit:
+				return nil
+			}
+		}
+	}), nil
+}
+
+// ParseEIP712DomainChanged is a log parse operation binding the contract event 0x0a6387c9ea3628b88a633bb4f3b151770f70085117a15f9bf3787cda53f13d31.
+//
+// Solidity: event EIP712DomainChanged()
+func (_AgentTaskManager *AgentTaskManagerFilterer) ParseEIP712DomainChanged(log types.Log) (*AgentTaskManagerEIP712DomainChanged, error) {
+	event := new(AgentTaskManagerEIP712DomainChanged)
+	if err := _AgentTaskManager.contract.UnpackLog(event, "EIP712DomainChanged", log); err != nil {
+		return nil, err
+	}
+	event.Raw = log
+	return event, nil
+}
+
+// AgentTaskManagerPausedIterator is returned from FilterPaused and is used to iterate over the raw logs and unpacked data for Paused events raised by the AgentTaskManager contract.
+type AgentTaskManagerPausedIterator struct {
+	Event *AgentTaskManagerPaused // Event containing the contract specifics and raw log
+
+	contract *bind.BoundContract // Generic contract to use for unpacking event data
+	event    string              // Event name to use for unpacking event data
+
+	logs chan types.Log        // Log channel receiving the found contract events
+	sub  ethereum.Subscription // Subscription for errors, completion and termination
+	done bool                  // Whether the subscription completed delivering logs
+	fail error                 // Occurred error to stop iteration
+}
+
+// Next advances the iterator to the subsequent event, returning whether there
+// are any more events found. In case of a retrieval or parsing error, false is
+// returned and Error() can be queried for the exact failure.
+func (it *AgentTaskManagerPausedIterator) Next() bool {
+	// If the iterator failed, stop iterating
+	if it.fail != nil {
+		return false
+	}
+	// If the iterator completed, deliver directly whatever's available
+	if it.done {
+		select {
+		case log := <-it.logs:
+			it.Event = new(AgentTaskManagerPaused)
+			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
+				it.fail = err
+				return false
+			}
+			it.Event.Raw = log
+			return true
+
+		default:
+			return false
+		}
+	}
+	// Iterator still in progress, wait for either a data or an error event
+	select {
+	case log := <-it.logs:
+		it.Event = new(AgentTaskManagerPaused)
+		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
+			it.fail = err
+			return false
+		}
+		it.Event.Raw = log
+		return true
+
+	case err := <-it.sub.Err():
+		it.done = true
+		it.fail = err
+		return it.Next()
+	}
+}
+
+// Error returns any retrieval or parsing error occurred during filtering.
+func (it *AgentTaskManagerPausedIterator) Error() error {
+	return it.fail
+}
+
+// Close terminates the iteration process, releasing any pending underlying
+// resources.
+func (it *AgentTaskManagerPausedIterator) Close() error {
+	it.sub.Unsubscribe()
+	return nil
+}
+
+// AgentTaskManagerPaused represents a Paused event raised by the AgentTaskManager contract.
+type AgentTaskManagerPaused struct {
+	Account common.Address
+	Raw     types.Log // Blockchain specific contextual infos
+}
+
+// FilterPaused is a free log retrieval operation binding the contract event 0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258.
+//
+// Solidity: event Paused(address account)
+func (_AgentTaskManager *AgentTaskManagerFilterer) FilterPaused(opts *bind.FilterOpts) (*AgentTaskManagerPausedIterator, error) {
+
+	logs, sub, err := _AgentTaskManager.contract.FilterLogs(opts, "Paused")
+	if err != nil {
+		return nil, err
+	}
+	return &AgentTaskManagerPausedIterator{contract: _AgentTaskManager.contract, event: "Paused", logs: logs, sub: sub}, nil
+}
+
+// WatchPaused is a free log subscription operation binding the contract event 0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258.
+//
+// Solidity: event Paused(address account)
+func (_AgentTaskManager *AgentTaskManagerFilterer) WatchPaused(opts *bind.WatchOpts, sink chan<- *AgentTaskManagerPaused) (event.Subscription, error) {
+
+	logs, sub, err := _AgentTaskManager.contract.WatchLogs(opts, "Paused")
+	if err != nil {
+		return nil, err
+	}
+	return event.NewSubscription(func(quit <-chan struct{}) error {
+		defer sub.Unsubscribe()
+		for {
+			select {
+			case log := <-logs:
+				// New log arrived, parse the event and forward to the user
+				event := new(AgentTaskManagerPaused)
+				if err := _AgentTaskManager.contract.UnpackLog(event, "Paused", log); err != nil {
+					return err
+				}
+				event.Raw = log
+
+				select {
+				case sink <- event:
+				case err := <-sub.Err():
+					return err
+				case <-quit:
+					return nil
+				}
+			case err := <-sub.Err():
+				return err
+			case <-quit:
+				return nil
+			}
+		}
+	}), nil
+}
+
+// ParsePaused is a log parse operation binding the contract event 0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258.
+//
+// Solidity: event Paused(address account)
+func (_AgentTaskManager *AgentTaskManagerFilterer) ParsePaused(log types.Log) (*AgentTaskManagerPaused, error) {
+	event := new(AgentTaskManagerPaused)
+	if err := _AgentTaskManager.contract.UnpackLog(event, "Paused", log); err != nil {
+		return nil, err
+	}
+	event.Raw = log
+	return event, nil
 }
 
 // AgentTaskManagerRoleAdminChangedIterator is returned from FilterRoleAdminChanged and is used to iterate over the raw logs and unpacked data for RoleAdminChanged events raised by the AgentTaskManager contract.
@@ -2342,14 +3049,16 @@ func (it *AgentTaskManagerTradePermissionGrantedIterator) Close() error {
 // AgentTaskManagerTradePermissionGranted represents a TradePermissionGranted event raised by the AgentTaskManager contract.
 type AgentTaskManagerTradePermissionGranted struct {
 	TaskId      *big.Int
+	Side        uint8
+	Ticker      string
 	TotalBudget *big.Int
 	ExpiresAt   uint64
 	Raw         types.Log // Blockchain specific contextual infos
 }
 
-// FilterTradePermissionGranted is a free log retrieval operation binding the contract event 0xc9de1ee51dc7672390c9c7a52e7a69120fa7c94224c9d037519ea1355c01991d.
+// FilterTradePermissionGranted is a free log retrieval operation binding the contract event 0x85a20750e81a9e107c25a07e34c29308d3e49c26c848492dcc514284a734139a.
 //
-// Solidity: event TradePermissionGranted(uint256 indexed taskId, uint256 totalBudget, uint64 expiresAt)
+// Solidity: event TradePermissionGranted(uint256 indexed taskId, uint8 side, string ticker, uint256 totalBudget, uint64 expiresAt)
 func (_AgentTaskManager *AgentTaskManagerFilterer) FilterTradePermissionGranted(opts *bind.FilterOpts, taskId []*big.Int) (*AgentTaskManagerTradePermissionGrantedIterator, error) {
 
 	var taskIdRule []interface{}
@@ -2364,9 +3073,9 @@ func (_AgentTaskManager *AgentTaskManagerFilterer) FilterTradePermissionGranted(
 	return &AgentTaskManagerTradePermissionGrantedIterator{contract: _AgentTaskManager.contract, event: "TradePermissionGranted", logs: logs, sub: sub}, nil
 }
 
-// WatchTradePermissionGranted is a free log subscription operation binding the contract event 0xc9de1ee51dc7672390c9c7a52e7a69120fa7c94224c9d037519ea1355c01991d.
+// WatchTradePermissionGranted is a free log subscription operation binding the contract event 0x85a20750e81a9e107c25a07e34c29308d3e49c26c848492dcc514284a734139a.
 //
-// Solidity: event TradePermissionGranted(uint256 indexed taskId, uint256 totalBudget, uint64 expiresAt)
+// Solidity: event TradePermissionGranted(uint256 indexed taskId, uint8 side, string ticker, uint256 totalBudget, uint64 expiresAt)
 func (_AgentTaskManager *AgentTaskManagerFilterer) WatchTradePermissionGranted(opts *bind.WatchOpts, sink chan<- *AgentTaskManagerTradePermissionGranted, taskId []*big.Int) (event.Subscription, error) {
 
 	var taskIdRule []interface{}
@@ -2406,12 +3115,146 @@ func (_AgentTaskManager *AgentTaskManagerFilterer) WatchTradePermissionGranted(o
 	}), nil
 }
 
-// ParseTradePermissionGranted is a log parse operation binding the contract event 0xc9de1ee51dc7672390c9c7a52e7a69120fa7c94224c9d037519ea1355c01991d.
+// ParseTradePermissionGranted is a log parse operation binding the contract event 0x85a20750e81a9e107c25a07e34c29308d3e49c26c848492dcc514284a734139a.
 //
-// Solidity: event TradePermissionGranted(uint256 indexed taskId, uint256 totalBudget, uint64 expiresAt)
+// Solidity: event TradePermissionGranted(uint256 indexed taskId, uint8 side, string ticker, uint256 totalBudget, uint64 expiresAt)
 func (_AgentTaskManager *AgentTaskManagerFilterer) ParseTradePermissionGranted(log types.Log) (*AgentTaskManagerTradePermissionGranted, error) {
 	event := new(AgentTaskManagerTradePermissionGranted)
 	if err := _AgentTaskManager.contract.UnpackLog(event, "TradePermissionGranted", log); err != nil {
+		return nil, err
+	}
+	event.Raw = log
+	return event, nil
+}
+
+// AgentTaskManagerUnpausedIterator is returned from FilterUnpaused and is used to iterate over the raw logs and unpacked data for Unpaused events raised by the AgentTaskManager contract.
+type AgentTaskManagerUnpausedIterator struct {
+	Event *AgentTaskManagerUnpaused // Event containing the contract specifics and raw log
+
+	contract *bind.BoundContract // Generic contract to use for unpacking event data
+	event    string              // Event name to use for unpacking event data
+
+	logs chan types.Log        // Log channel receiving the found contract events
+	sub  ethereum.Subscription // Subscription for errors, completion and termination
+	done bool                  // Whether the subscription completed delivering logs
+	fail error                 // Occurred error to stop iteration
+}
+
+// Next advances the iterator to the subsequent event, returning whether there
+// are any more events found. In case of a retrieval or parsing error, false is
+// returned and Error() can be queried for the exact failure.
+func (it *AgentTaskManagerUnpausedIterator) Next() bool {
+	// If the iterator failed, stop iterating
+	if it.fail != nil {
+		return false
+	}
+	// If the iterator completed, deliver directly whatever's available
+	if it.done {
+		select {
+		case log := <-it.logs:
+			it.Event = new(AgentTaskManagerUnpaused)
+			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
+				it.fail = err
+				return false
+			}
+			it.Event.Raw = log
+			return true
+
+		default:
+			return false
+		}
+	}
+	// Iterator still in progress, wait for either a data or an error event
+	select {
+	case log := <-it.logs:
+		it.Event = new(AgentTaskManagerUnpaused)
+		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
+			it.fail = err
+			return false
+		}
+		it.Event.Raw = log
+		return true
+
+	case err := <-it.sub.Err():
+		it.done = true
+		it.fail = err
+		return it.Next()
+	}
+}
+
+// Error returns any retrieval or parsing error occurred during filtering.
+func (it *AgentTaskManagerUnpausedIterator) Error() error {
+	return it.fail
+}
+
+// Close terminates the iteration process, releasing any pending underlying
+// resources.
+func (it *AgentTaskManagerUnpausedIterator) Close() error {
+	it.sub.Unsubscribe()
+	return nil
+}
+
+// AgentTaskManagerUnpaused represents a Unpaused event raised by the AgentTaskManager contract.
+type AgentTaskManagerUnpaused struct {
+	Account common.Address
+	Raw     types.Log // Blockchain specific contextual infos
+}
+
+// FilterUnpaused is a free log retrieval operation binding the contract event 0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa.
+//
+// Solidity: event Unpaused(address account)
+func (_AgentTaskManager *AgentTaskManagerFilterer) FilterUnpaused(opts *bind.FilterOpts) (*AgentTaskManagerUnpausedIterator, error) {
+
+	logs, sub, err := _AgentTaskManager.contract.FilterLogs(opts, "Unpaused")
+	if err != nil {
+		return nil, err
+	}
+	return &AgentTaskManagerUnpausedIterator{contract: _AgentTaskManager.contract, event: "Unpaused", logs: logs, sub: sub}, nil
+}
+
+// WatchUnpaused is a free log subscription operation binding the contract event 0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa.
+//
+// Solidity: event Unpaused(address account)
+func (_AgentTaskManager *AgentTaskManagerFilterer) WatchUnpaused(opts *bind.WatchOpts, sink chan<- *AgentTaskManagerUnpaused) (event.Subscription, error) {
+
+	logs, sub, err := _AgentTaskManager.contract.WatchLogs(opts, "Unpaused")
+	if err != nil {
+		return nil, err
+	}
+	return event.NewSubscription(func(quit <-chan struct{}) error {
+		defer sub.Unsubscribe()
+		for {
+			select {
+			case log := <-logs:
+				// New log arrived, parse the event and forward to the user
+				event := new(AgentTaskManagerUnpaused)
+				if err := _AgentTaskManager.contract.UnpackLog(event, "Unpaused", log); err != nil {
+					return err
+				}
+				event.Raw = log
+
+				select {
+				case sink <- event:
+				case err := <-sub.Err():
+					return err
+				case <-quit:
+					return nil
+				}
+			case err := <-sub.Err():
+				return err
+			case <-quit:
+				return nil
+			}
+		}
+	}), nil
+}
+
+// ParseUnpaused is a log parse operation binding the contract event 0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa.
+//
+// Solidity: event Unpaused(address account)
+func (_AgentTaskManager *AgentTaskManagerFilterer) ParseUnpaused(log types.Log) (*AgentTaskManagerUnpaused, error) {
+	event := new(AgentTaskManagerUnpaused)
+	if err := _AgentTaskManager.contract.UnpackLog(event, "Unpaused", log); err != nil {
 		return nil, err
 	}
 	event.Raw = log

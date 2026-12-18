@@ -125,7 +125,7 @@ func newAgentTaskServices(repos *repository.Registry, chartReader *publicsvc.Por
 	// in for one.
 	prices := spotPriceAdapter{price: chartReader.Price, protocolAddr: onchainCfg.PulsarProtocol, rpcURL: onchainCfg.RPCURL}
 	balances := balanceAdapter{price: chartReader.Price, idrxAddr: onchainCfg.IDRXAddress, rpcURL: onchainCfg.RPCURL}
-	executorAgent, err := executor.New(ctx, executorModel, &executor.DBPortfolioReader{Transactions: repos.StockTransaction}, contractClient, repos.Stock, prices, balances, onchainCfg.IDRXAddress, repos.AgentTrade, repos.StockTransaction)
+	executorAgent, err := executor.New(ctx, executorModel, &executor.DBPortfolioReader{Transactions: repos.StockTransaction}, contractClient, repos.Stock, prices, balances, repos.AgentTrade, repos.StockTransaction)
 
 	if err != nil {
 		log.Printf("agent task service disabled: build executor agent: %v", err)
