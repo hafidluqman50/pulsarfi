@@ -17,7 +17,7 @@ testing. They hold testnet assets only and will be revoked after judging.
 | Docs | `https://pulsarfi-docs.vercel.app` |
 | Network | Arbitrum Sepolia |
 | Chain ID | `421614` |
-| Protocol proxy | `0xf5633871aB5b3e10F28D485c0a859824e2A52E34` |
+| Protocol proxy | `0x09F1233144849445d48B6bCAcCC93964535f339a` |
 | IDRX mock | `0x03b53A71C5517907006EAb512A31C1eD5a56Ae64` |
 
 ## Demo custodian wallets

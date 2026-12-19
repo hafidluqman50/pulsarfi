@@ -21,7 +21,7 @@ stay aligned with `smart-contract/.env` and `frontend/.env.local`.
   <tbody>
     <tr>
       <td>PulsarProtocol proxy</td>
-      <td><code>0xf5633871aB5b3e10F28D485c0a859824e2A52E34</code></td>
+      <td><code>0x09F1233144849445d48B6bCAcCC93964535f339a</code></td>
       <td>Main entry point for mint, redeem, swap, and KYC.</td>
     </tr>
     <tr>
@@ -36,12 +36,12 @@ stay aligned with `smart-contract/.env` and `frontend/.env.local`.
     </tr>
     <tr>
       <td>PulsarSwapHook</td>
-      <td><code>0xE9E9d44ec8de186A15867827219E0959554e68Ec</code></td>
+      <td><code>0x9d040851332e30C46Af6d3B17A6Ccc67dc7d68EC</code></td>
       <td>Charges the protocol swap fee at the V4 pool level, blocks donations, locks a pool after an emergency withdraw. Immutable by design.</td>
     </tr>
     <tr>
       <td>AgentTaskManager</td>
-      <td><code>0x5Ad9BbeB4Bb4eeE611875F68467cF19189F70558</code></td>
+      <td><code>0xeAE79D8a61781B4B6fffe9bfE5E6fd5577266915</code></td>
       <td>Holds agent tasks and the owner-signed trade permissions.</td>
     </tr>
     <tr>
@@ -77,22 +77,22 @@ stay aligned with `smart-contract/.env` and `frontend/.env.local`.
   </tbody>
 </table>
 
-Deployed on 2026-12-18 from block `338632448`. Addresses are the same on every chain where the deploy script runs (CREATE2).
+Safes, timelock, implementation and ops deployed on 2026-12-18 (block `338632448`). Proxy, hook and AgentTaskManager redeployed on 2026-12-19 (block `338918188`). Addresses are the same on every chain where the deploy script runs (CREATE2).
 
 ## PulsarStock tokens
 
-Re-minted on 2026-12-18 at the Yahoo IDX price of that day. Each token is paired with IDRX in its own Uniswap V4 pool.
+Re-minted on 2026-12-19. 1 token = 1 lot = 100 shares, so the pool price is the Yahoo IDX share price of 2026-12-18 × 100 (for example BRPT 610 → 61,000 IDRX per BRPTP). Each token is paired with IDRX in its own Uniswap V4 pool.
 
 | Token | IDX ticker | Address |
 | --- | --- | --- |
-| BUMIP | BUMI | `0x47c3c8985B4C8212591f3ba1997650cfe111ADf3` |
-| ENRGP | ENRG | `0x65977F7De6b97dA14946deDF735e851BcE0Dfb48` |
-| BBRIP | BBRI | `0x0012Ba0e461C52b8505BF76A2f4ca7C51BfeDCA6` |
-| BRPTP | BRPT | `0x098969aE72F8F3c0D7A488de88151D74Be372Ba3` |
-| PTROP | PTRO | `0x8D218bd670743C204B740ebbd4217552427B942b` |
-| BMRIP | BMRI | `0xc9F4aB5f80159D57c1Ad34642d8D91FE1B7649FE` |
-| BBCAP | BBCA | `0x95D4D8cb464685414D38eBedFc37213905Fc05D6` |
-| BDMNP | BDMN | `0x55cde094AF34cc1d0505993E0A4283dd789BDDC7` |
+| BUMIP | BUMI | `0xBFfF57dCFcCd17538f72F8B3fab9652Ec7Ea8447` |
+| ENRGP | ENRG | `0xe81fdAe3F42DB90913D5BD5628d3B29c6e5eD810` |
+| BBRIP | BBRI | `0xCBE1581E6dB6E69bCf817054a9A373F067c54640` |
+| BRPTP | BRPT | `0xc258e17Fc942804c52B888C59487850097097F7A` |
+| PTROP | PTRO | `0xDa4eDb6FB5E62978E96276d5257965aF8DFf55bc` |
+| BMRIP | BMRI | `0xbcb7106C822192Bf374217fA3620accce5Cf5Ba9` |
+| BBCAP | BBCA | `0x834650c1D7b4d4753f41aa698FA2dd0Ce82CF600` |
+| BDMNP | BDMN | `0xE1d544257722359A03B7E7E850df3D24C92ad802` |
 
 ## IDRX faucet
 
@@ -118,8 +118,8 @@ cast send 0x286954bE9b8a2B52f2A61432Fa448C5287e4dDEA "drip()" \
 The frontend expects public contract addresses through environment variables:
 
 ```text
-NEXT_PUBLIC_PULSAR_PROTOCOL_ADDRESS=0xf5633871aB5b3e10F28D485c0a859824e2A52E34
-NEXT_PUBLIC_AGENT_TASK_MANAGER_ADDRESS=0x5Ad9BbeB4Bb4eeE611875F68467cF19189F70558
+NEXT_PUBLIC_PULSAR_PROTOCOL_ADDRESS=0x09F1233144849445d48B6bCAcCC93964535f339a
+NEXT_PUBLIC_AGENT_TASK_MANAGER_ADDRESS=0xeAE79D8a61781B4B6fffe9bfE5E6fd5577266915
 NEXT_PUBLIC_IDRX_ADDRESS=0x03b53A71C5517907006EAb512A31C1eD5a56Ae64
 NEXT_PUBLIC_RPC_URL=...
 NEXT_PUBLIC_BACKEND_URL=...
@@ -129,9 +129,9 @@ NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=...
 ## Backend environment mapping
 
 ```text
-PULSAR_PROTOCOL=0xf5633871aB5b3e10F28D485c0a859824e2A52E34
-PULSAR_SWAP_HOOK=0xE9E9d44ec8de186A15867827219E0959554e68Ec
-AGENT_TASK_MANAGER_ADDRESS=0x5Ad9BbeB4Bb4eeE611875F68467cF19189F70558
+PULSAR_PROTOCOL=0x09F1233144849445d48B6bCAcCC93964535f339a
+PULSAR_SWAP_HOOK=0x9d040851332e30C46Af6d3B17A6Ccc67dc7d68EC
+AGENT_TASK_MANAGER_ADDRESS=0xeAE79D8a61781B4B6fffe9bfE5E6fd5577266915
 TIMELOCK_ADDRESS=0xb77dE6633C51CeC1B70349BE1D0cF218b32D4432
 TIMELOCK_INDEXER_START_BLOCK=338632448
 IDRX_ADDRESS=0x03b53A71C5517907006EAb512A31C1eD5a56Ae64
@@ -142,7 +142,7 @@ IDRX_ADDRESS=0x03b53A71C5517907006EAb512A31C1eD5a56Ae64
 The smart contract scripts use:
 
 ```text
-PULSAR_PROTOCOL_PROXY=0xf5633871aB5b3e10F28D485c0a859824e2A52E34
+PULSAR_PROTOCOL_PROXY=0x09F1233144849445d48B6bCAcCC93964535f339a
 POOL_MANAGER=0xFB3e0C6F74eB1a21CC1Da29aeC80D2Dfe6C9a317
 IDRX=0x03b53A71C5517907006EAb512A31C1eD5a56Ae64
 ```
