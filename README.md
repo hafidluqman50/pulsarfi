@@ -101,15 +101,15 @@ Trades are self-custodial: the user arms a `Task` on `AgentTaskManager` first. T
 
 ## Deployed contracts (Arbitrum Sepolia)
 
-Deployed on 2026-12-18 from block `338632448`. Full list and notes: [Contracts & Faucet](https://pulsarfi-docs.vercel.app/docs/contracts-faucet).
+Safes, timelock, implementation and ops deployed on 2026-12-18 (block `338632448`). Proxy, hook and AgentTaskManager redeployed on 2026-12-19 (block `338918188`). 1 token = 1 lot = 100 shares. Full list and notes: [Contracts & Faucet](https://pulsarfi-docs.vercel.app/docs/contracts-faucet).
 
 | Contract | Address |
 |---|---|
-| PulsarProtocol proxy | `0xf5633871aB5b3e10F28D485c0a859824e2A52E34` |
+| PulsarProtocol proxy | `0x09F1233144849445d48B6bCAcCC93964535f339a` |
 | PulsarProtocol implementation | `0xB259e1e0d416d2A9869eeFfCF1160208e3A1148A` |
 | PulsarProtocolOps | `0x24A689bf6316316D4F579244ec125922Ac7fdf52` |
-| PulsarSwapHook | `0xE9E9d44ec8de186A15867827219E0959554e68Ec` |
-| AgentTaskManager | `0x5Ad9BbeB4Bb4eeE611875F68467cF19189F70558` |
+| PulsarSwapHook | `0x9d040851332e30C46Af6d3B17A6Ccc67dc7d68EC` |
+| AgentTaskManager | `0xeAE79D8a61781B4B6fffe9bfE5E6fd5577266915` |
 | TimelockController (24 h) | `0xb77dE6633C51CeC1B70349BE1D0cF218b32D4432` |
 | Admin Safe (2-of-3) | `0x8Ce857C4F0a645A14075Fc9983d5E66773a3Ed6F` |
 | Treasury Safe (2-of-3) | `0xaFA1642844103C79864C50823C691d998b7218AF` |
@@ -118,14 +118,14 @@ Deployed on 2026-12-18 from block `338632448`. Full list and notes: [Contracts &
 
 | Token | Address |
 |---|---|
-| BUMIP | `0x47c3c8985B4C8212591f3ba1997650cfe111ADf3` |
-| ENRGP | `0x65977F7De6b97dA14946deDF735e851BcE0Dfb48` |
-| BBRIP | `0x0012Ba0e461C52b8505BF76A2f4ca7C51BfeDCA6` |
-| BRPTP | `0x098969aE72F8F3c0D7A488de88151D74Be372Ba3` |
-| PTROP | `0x8D218bd670743C204B740ebbd4217552427B942b` |
-| BMRIP | `0xc9F4aB5f80159D57c1Ad34642d8D91FE1B7649FE` |
-| BBCAP | `0x95D4D8cb464685414D38eBedFc37213905Fc05D6` |
-| BDMNP | `0x55cde094AF34cc1d0505993E0A4283dd789BDDC7` |
+| BUMIP | `0xBFfF57dCFcCd17538f72F8B3fab9652Ec7Ea8447` |
+| ENRGP | `0xe81fdAe3F42DB90913D5BD5628d3B29c6e5eD810` |
+| BBRIP | `0xCBE1581E6dB6E69bCf817054a9A373F067c54640` |
+| BRPTP | `0xc258e17Fc942804c52B888C59487850097097F7A` |
+| PTROP | `0xDa4eDb6FB5E62978E96276d5257965aF8DFf55bc` |
+| BMRIP | `0xbcb7106C822192Bf374217fA3620accce5Cf5Ba9` |
+| BBCAP | `0x834650c1D7b4d4753f41aa698FA2dd0Ce82CF600` |
+| BDMNP | `0xE1d544257722359A03B7E7E850df3D24C92ad802` |
 
 ## Stack
 

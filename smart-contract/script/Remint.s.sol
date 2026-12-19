@@ -12,6 +12,8 @@ contract RemintScript is Script {
     uint256 internal constant LOWER_BOUND_FACTOR = 994_987;
     uint256 internal constant UPPER_BOUND_FACTOR = 1_004_987;
     uint256 internal constant BOUND_DENOMINATOR = 1_000_000;
+    uint256 internal constant LOT_SIZE = 100;
+    uint256 internal constant IDRX_UNIT = 100;
 
     struct MintPlan {
         string ticker;
@@ -96,7 +98,7 @@ contract RemintScript is Script {
             string memory path = string.concat(".tickers[", vm.toString(index), "]");
             uint256 tokenAmount = vm.parseJsonUint(json, string.concat(path, ".totalSupply"));
             uint256 priceIdr = vm.parseJsonUint(json, string.concat(path, ".priceIdr"));
-            uint256 idrxAmount = tokenAmount * priceIdr * 100 / 1e18;
+            uint256 idrxAmount = tokenAmount * priceIdr * LOT_SIZE * IDRX_UNIT / 1e18;
             uint160 sqrtPriceX96 = uint160(Math.sqrt(FullMath.mulDiv(idrxAmount, 1 << 192, tokenAmount)));
 
             plans[index] = MintPlan({

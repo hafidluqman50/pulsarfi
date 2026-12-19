@@ -99,7 +99,7 @@ contract DeployScript is DeterministicDeployer {
 
         bytes memory proxyInitCode =
             abi.encodePacked(type(PulsarProxy).creationCode, abi.encode(deployment.implementation));
-        bytes32 proxySalt = _salt(config.deployer, "pulsar.proxy");
+        bytes32 proxySalt = _salt(config.deployer, "pulsar.proxy.v2");
         address predictedProxy = _predictCreate2(config.deployer, proxySalt, proxyInitCode);
 
         deployment.hook = _deployHook(config, deployment.timelock, predictedProxy);
